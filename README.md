@@ -14,6 +14,7 @@ Turn any API or MCP server into a paid service in **5 minutes**. No code changes
 
 - **[x402-deploy](https://github.com/nirholas/x402-deploy)**: this repository. The hosted dashboard and site demos are offline while hosting is being migrated, so no live URL is published here yet.
 - **[Universal Crypto MCP](https://github.com/nirholas/universal-crypto-mcp)**: the project x402-deploy originally grew out of.
+- [Radar Cripto Omega x402 Suite](https://tryponcho.com/m/x402.omegascriptsvip.com) ([GitHub](https://github.com/ommega666-lgtm/omega-x402-suite) | [x402scan](https://www.x402scan.com/recipient/0x1f4EE77D40AF1bb7b2B88AEBB34dE41048623E59/resources)) — 8 live x402 v2 pay-per-call endpoints on Base Mainnet (USDC): anti-rug token scanner, domain phishing audit, Base wallet check, headless Chromium Markdown scraper, code security scanner, OCR, and GPU Whisper transcription (`$0.02`–`$0.25` USDC).
 
 ---
 
