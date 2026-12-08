@@ -19,3 +19,8 @@ export * from "./metrics.js";
 export * from "./health.js";
 export * from "./sanitize.js";
 export * from "./security.js";
+
+// These names are defined by more than one module above, which makes the
+// star exports ambiguous. Pick one canonical implementation of each.
+export { isValidChainId, isValidPrice, isValidUrl } from "./validation.js";
+export { truncate } from "./format.js";

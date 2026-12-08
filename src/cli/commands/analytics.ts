@@ -17,21 +17,6 @@ interface AnalyticsOptions {
   top?: string;
 }
 
-interface RouteMetrics {
-  route: string;
-  calls: number;
-  revenue: number;
-  avgLatency: number;
-  successRate: number;
-  uniquePayers: number;
-}
-
-interface TimeSeriesPoint {
-  timestamp: string;
-  calls: number;
-  revenue: number;
-}
-
 export async function analyticsCommand(options: AnalyticsOptions): Promise<void> {
   console.log(chalk.cyan(`
 ╔═══════════════════════════════════════════════════════════════╗
@@ -58,7 +43,6 @@ export async function analyticsCommand(options: AnalyticsOptions): Promise<void>
     process.exit(1);
   }
 
-  const period = options.period || "week";
   const topCount = parseInt(options.top || "10", 10);
 
   // Fetch analytics data
@@ -115,12 +99,12 @@ export async function analyticsCommand(options: AnalyticsOptions): Promise<void>
     console.log(chalk.bold("\n💡 Insights\n"));
     displayInsights(dashboardData);
 
-  } catch (error) {
+  } catch {
     spinner.fail("Failed to fetch analytics");
     console.log(chalk.yellow("\nCould not fetch live analytics. Showing local data...\n"));
     
     // Fall back to local analytics
-    await displayLocalAnalytics(config.name);
+    await displayLocalAnalytics();
   }
 }
 
@@ -264,7 +248,7 @@ function convertToCSV(routes: any[]): string {
   return [headers.join(","), ...rows].join("\n");
 }
 
-async function displayLocalAnalytics(projectName: string): Promise<void> {
+async function displayLocalAnalytics(): Promise<void> {
   const analyticsDir = path.join(process.cwd(), ".x402", "analytics");
   
   if (!await fs.pathExists(analyticsDir)) {

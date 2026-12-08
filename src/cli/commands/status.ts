@@ -108,7 +108,7 @@ export async function statusCommand(): Promise<void> {
           latency,
         });
       }
-    } catch (error) {
+    } catch {
       healthSpinner.fail("Could not reach deployment");
       checks.push({
         name: "Deployment",
@@ -150,7 +150,7 @@ export async function statusCommand(): Promise<void> {
         message: `Status ${response.status}`,
       });
     }
-  } catch (error) {
+  } catch {
     facilitatorSpinner.warn("Facilitator unreachable");
     checks.push({
       name: "Facilitator",

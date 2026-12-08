@@ -274,7 +274,7 @@ export class PricingEngine {
         if (parsed.value === 0) {
           errors.push(`Route "${route}" has zero price: ${price}`);
         }
-      } catch (e) {
+      } catch {
         errors.push(`Route "${route}" has invalid price format: ${price}`);
       }
     }

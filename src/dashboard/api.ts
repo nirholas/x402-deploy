@@ -177,7 +177,7 @@ export class DashboardAPI {
       }
 
       return response.json();
-    } catch (error) {
+    } catch {
       // Gracefully handle API errors
       return {
         pending: 0,

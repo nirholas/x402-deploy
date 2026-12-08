@@ -8,7 +8,7 @@ import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
 import { prompt } from "../prompt.js";
-import { X402ConfigSchema, X402Config } from "../../types/config.js";
+import { X402ConfigSchema } from "../../types/config.js";
 
 interface CompareOptions {
   configs?: string[];
@@ -81,7 +81,7 @@ export async function compareCommand(options: CompareOptions): Promise<void> {
         name: p,
         message: path.basename(p),
       })),
-      min: 2,
+      validate: (value: unknown) => (Array.isArray(value) && value.length >= 2) || "Select at least 2 configurations to compare",
     }]);
     
     configPaths = selected;

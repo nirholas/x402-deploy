@@ -387,7 +387,7 @@ export class RailwayDeployer {
   /**
    * Main deploy function
    */
-  async deploy(config: X402Config, projectDir: string): Promise<RailwayDeployResult> {
+  async deploy(config: X402Config, _projectDir: string): Promise<RailwayDeployResult> {
     const projectName = config.name
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, "-")
@@ -430,7 +430,7 @@ export class RailwayDeployer {
 
     // 5. Trigger deployment (assuming code is already pushed)
     console.log(`[railway] Triggering deployment...`);
-    const deployment = await this.triggerDeploy(project.id, environmentId, service.id);
+    await this.triggerDeploy(project.id, environmentId, service.id);
 
     // 6. Wait for deployment to complete
     console.log(`[railway] Waiting for deployment to complete...`);

@@ -3,7 +3,7 @@
  * Generates runtime wrappers that intercept requests and handle payments
  */
 
-import { X402Config, ProjectType } from "../types/config.js";
+import { X402Config } from "../types/config.js";
 
 /**
  * Generate the main wrapper.js for Node.js projects
@@ -591,7 +591,7 @@ if __name__ == "__main__":
 /**
  * Generate package.json additions for x402 wrapper
  */
-export function generateWrapperPackageAdditions(config: X402Config): Record<string, unknown> {
+export function generateWrapperPackageAdditions(_config: X402Config): Record<string, unknown> {
   return {
     scripts: {
       "x402:start": "node .x402/wrapper.js",

@@ -39,7 +39,7 @@ export async function migrateCommand(options: MigrateOptions): Promise<void> {
         { name: "custom", message: "Custom / Manual migration" },
       ],
     }]);
-    platform = source as typeof platform;
+    platform = source as NonNullable<MigrateOptions["from"]>;
   }
 
   console.log(chalk.bold(`\n📦 Migrating from ${chalk.cyan(platform || "custom")}...\n`));
@@ -65,16 +65,16 @@ export async function migrateCommand(options: MigrateOptions): Promise<void> {
 
   switch (platform) {
     case "stripe":
-      migrationData = await migrateFromStripe(options);
+      migrationData = await migrateFromStripe();
       break;
     case "paypal":
-      migrationData = await migrateFromPayPal(options);
+      migrationData = await migrateFromPayPal();
       break;
     case "razorpay":
-      migrationData = await migrateFromRazorpay(options);
+      migrationData = await migrateFromRazorpay();
       break;
     case "square":
-      migrationData = await migrateFromSquare(options);
+      migrationData = await migrateFromSquare();
       break;
     default:
       migrationData = await customMigration();
@@ -116,7 +116,7 @@ export async function migrateCommand(options: MigrateOptions): Promise<void> {
   console.log();
 }
 
-async function migrateFromStripe(options: MigrateOptions): Promise<Partial<X402Config> | null> {
+async function migrateFromStripe(): Promise<Partial<X402Config> | null> {
   console.log(chalk.bold("\n🔍 Analyzing Stripe Configuration...\n"));
   
   console.log(chalk.yellow("Note: Stripe API key is not required for basic migration."));
@@ -157,7 +157,7 @@ async function migrateFromStripe(options: MigrateOptions): Promise<Partial<X402C
 
   return {
     name: "migrated-from-stripe",
-    type: "express",
+    type: "express-api",
     payment: {
       wallet: answers.wallet,
       network: "eip155:8453", // Base mainnet
@@ -165,6 +165,7 @@ async function migrateFromStripe(options: MigrateOptions): Promise<Partial<X402C
       facilitator: "https://facilitator.x402.dev",
     },
     pricing: {
+      model: "per-call",
       default: `$${answers.avgPrice}`,
       routes: {
         "GET /api/*": `$${answers.avgPrice}`,
@@ -174,7 +175,7 @@ async function migrateFromStripe(options: MigrateOptions): Promise<Partial<X402C
   };
 }
 
-async function migrateFromPayPal(options: MigrateOptions): Promise<Partial<X402Config> | null> {
+async function migrateFromPayPal(): Promise<Partial<X402Config> | null> {
   console.log(chalk.bold("\n🔍 Migrating from PayPal...\n"));
   
   console.log(chalk.dim("PayPal typically charges per transaction."));
@@ -200,7 +201,7 @@ async function migrateFromPayPal(options: MigrateOptions): Promise<Partial<X402C
 
   return {
     name: "migrated-from-paypal",
-    type: "express",
+    type: "express-api",
     payment: {
       wallet: answers.wallet,
       network: "eip155:8453",
@@ -208,13 +209,14 @@ async function migrateFromPayPal(options: MigrateOptions): Promise<Partial<X402C
       facilitator: "https://facilitator.x402.dev",
     },
     pricing: {
+      model: "per-call",
       default: `$${parseFloat(answers.avgTransaction) / 100}`, // Divide by 100 for per-call
       routes: {},
     },
   };
 }
 
-async function migrateFromRazorpay(options: MigrateOptions): Promise<Partial<X402Config> | null> {
+async function migrateFromRazorpay(): Promise<Partial<X402Config> | null> {
   console.log(chalk.bold("\n🔍 Migrating from Razorpay...\n"));
   
   const answers = await prompt<{
@@ -237,20 +239,21 @@ async function migrateFromRazorpay(options: MigrateOptions): Promise<Partial<X40
 
   return {
     name: "migrated-from-razorpay",
-    type: "express",
+    type: "express-api",
     payment: {
       wallet: answers.wallet,
       network: "eip155:8453",
       token: "USDC",
     },
     pricing: {
+      model: "per-call",
       default: `$${answers.avgPrice}`,
       routes: {},
     },
   };
 }
 
-async function migrateFromSquare(options: MigrateOptions): Promise<Partial<X402Config> | null> {
+async function migrateFromSquare(): Promise<Partial<X402Config> | null> {
   console.log(chalk.bold("\n🔍 Migrating from Square...\n"));
   
   const answers = await prompt<{
@@ -273,13 +276,14 @@ async function migrateFromSquare(options: MigrateOptions): Promise<Partial<X402C
 
   return {
     name: "migrated-from-square",
-    type: "express",
+    type: "express-api",
     payment: {
       wallet: answers.wallet,
       network: "eip155:8453",
       token: "USDC",
     },
     pricing: {
+      model: "per-call",
       default: `$${answers.avgPrice}`,
       routes: {},
     },
@@ -317,13 +321,14 @@ async function customMigration(): Promise<Partial<X402Config> | null> {
 
   return {
     name: answers.projectName,
-    type: "express",
+    type: "express-api",
     payment: {
       wallet: answers.wallet,
       network: "eip155:8453",
       token: "USDC",
     },
     pricing: {
+      model: "per-call",
       default: answers.defaultPrice,
       routes: {},
     },

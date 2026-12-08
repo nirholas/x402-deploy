@@ -7,7 +7,7 @@ import chalk from "chalk";
 import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
-import { X402ConfigSchema, X402Config } from "../../types/config.js";
+import { X402ConfigSchema } from "../../types/config.js";
 
 interface BenchmarkOptions {
   url?: string;
@@ -46,10 +46,9 @@ export async function benchmarkCommand(options: BenchmarkOptions): Promise<void>
     process.exit(1);
   }
 
-  let config: X402Config;
   try {
     const rawConfig = await fs.readJSON(configPath);
-    config = X402ConfigSchema.parse(rawConfig);
+    X402ConfigSchema.parse(rawConfig);
   } catch (error) {
     console.error(chalk.red(`Failed to load configuration: ${error}`));
     process.exit(1);

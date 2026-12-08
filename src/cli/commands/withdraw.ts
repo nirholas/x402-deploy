@@ -46,7 +46,7 @@ export async function withdrawCommand(): Promise<void> {
     };
     
     spinner.succeed("Earnings fetched");
-  } catch (error) {
+  } catch {
     spinner.warn("Could not fetch earnings from API");
     console.log(chalk.dim("Using local data if available...\n"));
     earnings = {

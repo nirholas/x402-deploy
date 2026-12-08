@@ -261,7 +261,7 @@ export class CreditSystem {
   /**
    * Add free credits (for promotions, referrals, etc.)
    */
-  addFreeCredits(user: `0x${string}`, amount: number, reason: string): void {
+  addFreeCredits(user: `0x${string}`, amount: number, _reason: string): void {
     const existing = this.balances.get(user.toLowerCase()) || {
       address: user,
       credits: 0,

@@ -249,7 +249,7 @@ export class DockerDeployer {
       .join(" ");
 
     // Build the image
-    const buildOutput = await this.docker(
+    await this.docker(
       [
         "build",
         "-t",
@@ -388,9 +388,6 @@ export class DockerDeployer {
     options: DockerDeployOptions = {}
   ): Promise<DockerDeployResult> {
     const {
-      includeDatabase = false,
-      includeRedis = false,
-      includePrometheus = false,
       port = 3000,
       dryRun = false,
     } = options;
@@ -579,7 +576,7 @@ export class DockerDeployer {
         if (health === "unhealthy") {
           throw new Error("Container health check failed");
         }
-      } catch (error: any) {
+      } catch {
         // Ignore errors during startup
       }
 

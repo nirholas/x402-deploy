@@ -69,7 +69,6 @@ export function wrapMcpServer(options: WrapMcpOptions): express.Application {
         // The transport only has a sessionId once it has handled the initialize
         // request, so register the session from onsessioninitialized rather than
         // reading transport.sessionId here (it is still undefined at this point).
-        let newSession: SessionInfo;
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => crypto.randomUUID(),
           onsessioninitialized: (id: string) => {
@@ -79,7 +78,7 @@ export function wrapMcpServer(options: WrapMcpOptions): express.Application {
             sessions.delete(id);
           },
         });
-        newSession = {
+        const newSession: SessionInfo = {
           transport,
           lastActivity: Date.now(),
           createdAt: Date.now(),
@@ -220,6 +219,6 @@ export interface MCPWrapperOptions {
  * @param options Configuration options
  * @deprecated Use wrapMcpServer instead
  */
-export function createMCPWrapper(options: MCPWrapperOptions) {
+export function createMCPWrapper(_options: MCPWrapperOptions) {
   throw new Error("createMCPWrapper is deprecated - use wrapMcpServer instead");
 }

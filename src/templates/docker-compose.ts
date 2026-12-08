@@ -64,7 +64,6 @@ export function generateDockerCompose(config: X402Config): string {
     .replace(/[^a-z0-9-]/g, "-")
     .replace(/-+/g, "-");
 
-  const projectType = config.type || "unknown";
   const scaling = config.deploy?.scaling || { min: 1, max: 10 };
 
   const compose: ComposeConfig = {

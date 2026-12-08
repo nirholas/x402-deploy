@@ -1,7 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
 import chalk from "chalk";
-import ora from "ora";
 import { prompt } from "../prompt.js";
 import { X402Config, X402ConfigSchema } from "../../types/config.js";
 

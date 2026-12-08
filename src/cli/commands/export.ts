@@ -57,7 +57,7 @@ export async function exportCommand(options: ExportOptions): Promise<void> {
         { name: "docker", message: "Docker - docker-compose.yml snippet" },
       ],
     }]);
-    format = answer.format as typeof format;
+    format = answer.format as NonNullable<ExportOptions["format"]>;
   }
 
   // Generate export content

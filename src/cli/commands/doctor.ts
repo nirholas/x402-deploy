@@ -8,7 +8,7 @@ import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
 import { prompt } from "../prompt.js";
-import { X402ConfigSchema, X402Config, ProjectType } from "../../types/config.js";
+import { X402ConfigSchema, X402Config } from "../../types/config.js";
 import { detectProject } from "../../utils/detect.js";
 
 interface DoctorOptions {
@@ -140,7 +140,7 @@ export async function doctorCommand(options: DoctorOptions): Promise<void> {
     
     // Validate each price
     let invalidPrices = 0;
-    for (const [route, pricing] of Object.entries(config.pricing?.routes || {})) {
+    for (const pricing of Object.values(config.pricing?.routes || {})) {
       const priceStr = typeof pricing === "string" ? pricing : (pricing as any).price;
       if (!/^\$?\d+\.?\d*$/.test(priceStr)) {
         invalidPrices++;
@@ -355,7 +355,7 @@ export async function doctorCommand(options: DoctorOptions): Promise<void> {
           try {
             await issue.fix();
             console.log(chalk.green(`  ✓ Fixed: ${issue.name}`));
-          } catch (error) {
+          } catch {
             console.log(chalk.red(`  ✗ Failed to fix: ${issue.name}`));
           }
         }
@@ -376,7 +376,7 @@ export async function doctorCommand(options: DoctorOptions): Promise<void> {
             try {
               await issue.fix();
               console.log(chalk.green(`  ✓ Fixed: ${issue.name}`));
-            } catch (error) {
+            } catch {
               console.log(chalk.red(`  ✗ Failed to fix: ${issue.name}`));
             }
           }

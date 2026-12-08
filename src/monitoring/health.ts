@@ -235,7 +235,7 @@ export class HealthChecker {
         message: `Disk usage at ${usage}%`,
         metadata,
       };
-    } catch (error) {
+    } catch {
       return {
         status: "warn",
         message: "Could not check disk space",

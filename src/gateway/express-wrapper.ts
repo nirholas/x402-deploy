@@ -1,5 +1,5 @@
 import type { X402Config } from "../types/config.js";
-import type { Express, Request, Response, NextFunction } from "express";
+import type { Express, Request } from "express";
 import { x402Middleware, x402WithFreeRoutes } from "./middleware.js";
 
 export interface ExpressWrapperOptions {
@@ -26,7 +26,6 @@ export function wrapExpressApp(options: ExpressWrapperOptions): Express {
 
   // Add discovery document endpoint
   app.get("/.well-known/x402", (req, res) => {
-    const origin = `${req.protocol}://${req.get("host")}`;
     res.json({
       name: config.name,
       version: config.version,

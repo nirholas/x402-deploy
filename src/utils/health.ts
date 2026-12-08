@@ -178,16 +178,23 @@ export const builtInChecks = {
   cpu: (threshold: number = 0.8): HealthCheck => ({
     name: 'cpu',
     check: async () => {
-      const usage = process.cpuUsage();
+      const sampleMs = 100;
+      const startUsage = process.cpuUsage();
+      const startTime = process.hrtime.bigint();
+      await new Promise(resolve => setTimeout(resolve, sampleMs));
+      const usage = process.cpuUsage(startUsage);
+      const elapsedMicros = Number(process.hrtime.bigint() - startTime) / 1000;
       const total = usage.user + usage.system;
-      
+      const utilization = elapsedMicros > 0 ? total / elapsedMicros : 0;
+
       return {
-        status: 'healthy',
-        message: 'CPU metrics available',
+        status: utilization > threshold ? 'degraded' : 'healthy',
+        message: `${(utilization * 100).toFixed(2)}% of one core over ${sampleMs}ms`,
         metadata: {
           user: usage.user,
           system: usage.system,
           total,
+          utilization,
         },
       };
     },

@@ -50,7 +50,7 @@ export function isValidPrice(price: string): boolean {
 export const RoutePatternSchema = z.string().refine(
   (route) => {
     // Match: GET /api/*, POST /users/:id, /api/v1/**, etc.
-    return /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|\*)?\s*\/[\w\-\/:\*\{\}\.]+$/.test(route.trim());
+    return /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|\*)?\s*\/[\w\-/:*{}.]+$/.test(route.trim());
   },
   "Invalid route pattern. Examples: GET /api/*, POST /users/:id"
 );
@@ -74,7 +74,7 @@ export function isValidUrl(url: string): boolean {
 export const ProjectNameSchema = z.string()
   .min(1, "Project name is required")
   .max(100, "Project name too long")
-  .regex(/^[a-zA-Z0-9][a-zA-Z0-9\-_\.]*$/, "Invalid project name. Use alphanumeric characters, hyphens, underscores, and dots");
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9\-_.]*$/, "Invalid project name. Use alphanumeric characters, hyphens, underscores, and dots");
 
 export function isValidProjectName(name: string): boolean {
   return ProjectNameSchema.safeParse(name).success;
@@ -105,7 +105,7 @@ export function isValidEnvironment(env: string): boolean {
  * Semantic version validation
  */
 export const SemVerSchema = z.string().regex(
-  /^\d+\.\d+\.\d+(-[a-zA-Z0-9\.\-]+)?(\+[a-zA-Z0-9\.\-]+)?$/,
+  /^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$/,
   "Invalid semantic version"
 );
 
@@ -176,7 +176,7 @@ export function sanitizeInput(input: string, options: {
 } = {}): string {
   const {
     maxLength = 1000,
-    allowedChars = /[^a-zA-Z0-9\s\-_\.\/\:\*\$\@]/g,
+    allowedChars = /[^a-zA-Z0-9\s\-_./:*$@]/g,
     trim = true,
   } = options;
 

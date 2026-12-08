@@ -4,7 +4,6 @@
  */
 
 import chalk from "chalk";
-import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
 import { X402ConfigSchema, X402Config } from "../../types/config.js";
@@ -15,14 +14,6 @@ interface WatchOptions {
   compact?: boolean;
   routes?: boolean;
   sound?: boolean;
-}
-
-interface PaymentEvent {
-  timestamp: Date;
-  route: string;
-  payer: string;
-  amount: string;
-  txHash: string;
 }
 
 let lastPaymentCount = 0;
@@ -57,7 +48,6 @@ export async function watchCommand(options: WatchOptions): Promise<void> {
   console.log(chalk.cyan("\n🔴 Live monitoring started...\n"));
   console.log(chalk.dim("Press Ctrl+C to stop\n"));
 
-  let lastUpdate = Date.now();
   let errorCount = 0;
 
   const watch = async () => {
@@ -87,9 +77,8 @@ export async function watchCommand(options: WatchOptions): Promise<void> {
       displayHeader(config);
       displayLiveStats(data, options);
       
-      lastUpdate = Date.now();
       errorCount = 0;
-    } catch (error) {
+    } catch {
       errorCount++;
       if (errorCount > 3) {
         console.log(chalk.yellow(`\n⚠️  Connection issues. Retrying... (${errorCount})\n`));

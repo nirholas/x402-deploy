@@ -226,7 +226,7 @@ export async function verifyOwnershipSignature(
 export async function recoverOwnershipAddress(
   origin: string,
   signature: Hex,
-  network: string = "eip155:42161"
+  _network: string = "eip155:42161"
 ): Promise<Address> {
   const { recoverMessageAddress } = await import("viem");
 

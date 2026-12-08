@@ -404,7 +404,7 @@ export class VercelDeployer {
       }
 
       // Connect Git repository to Vercel project
-      const gitResponse = await this.api<{ id: string }>(
+      await this.api<{ id: string }>(
         "POST",
         `/v9/projects/${project.id}/link`,
         {

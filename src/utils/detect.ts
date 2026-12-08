@@ -72,7 +72,6 @@ export async function detectProject(dir: string): Promise<ProjectDetection> {
   let name = path.basename(dir);
   let language = "typescript";
   let framework: string | undefined;
-  let entryPoint: string | undefined;
   let routes: string[] = [];
 
   if (await fs.pathExists(packageJsonPath)) {
@@ -102,7 +101,7 @@ export async function detectProject(dir: string): Promise<ProjectDetection> {
 
   // Find entry point
   // findEntrypoint returns null when nothing matches; ProjectDetection.entryPoint is optional.
-  entryPoint = (await findEntrypoint(dir, type)) ?? undefined;
+  const entryPoint: string | undefined = (await findEntrypoint(dir, type)) ?? undefined;
 
   // Detect routes if possible
   if (entryPoint) {
@@ -184,7 +183,7 @@ async function detectRoutes(filePath: string, projectType: ProjectType): Promise
     }
 
     return [...new Set(routes)]; // Remove duplicates
-  } catch (error) {
+  } catch {
     return [];
   }
 }

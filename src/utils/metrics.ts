@@ -189,7 +189,7 @@ export class MetricsCollector {
       counters: Object.fromEntries(this.counters),
       gauges: Object.fromEntries(this.gauges),
       histograms: Object.fromEntries(
-        Array.from(this.histograms.entries()).map(([key, values]) => [
+        Array.from(this.histograms.entries()).map(([key]) => [
           key,
           this.getHistogramStats(key),
         ])

@@ -233,7 +233,7 @@ export function createDiscoveryHandler(
         headers,
         body: JSON.stringify(document, null, 2),
       };
-    } catch (error) {
+    } catch {
       return {
         status: 500,
         headers,

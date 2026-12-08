@@ -179,7 +179,7 @@ export async function verifyPaymentOnChain(
         });
 
         if (decoded.eventName === "Transfer") {
-          const { from, to, value } = decoded.args as { from: string; to: string; value: bigint };
+          const { to, value } = decoded.args as { to: string; value: bigint };
           
           // Verify the recipient matches expected payTo address
           if (to.toLowerCase() === expectedPayTo.toLowerCase()) {
@@ -187,7 +187,7 @@ export async function verifyPaymentOnChain(
             recipientMatched = true;
           }
         }
-      } catch (e) {
+      } catch {
         // Not a Transfer event, skip
         continue;
       }

@@ -210,7 +210,7 @@ function getChainId(network: string): number {
   return chains[network] || 84532;
 }
 
-function getTokenAddress(network: string, token: string): string {
+function getTokenAddress(network: string, _token: string): string {
   // USDC addresses by network
   const usdc: Record<string, string> = {
     "eip155:1": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",

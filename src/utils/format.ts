@@ -3,7 +3,7 @@
  * Beautiful CLI output utilities
  */
 
-import chalk from "chalk";
+import chalk, { type ChalkInstance } from "chalk";
 
 export interface TableColumn {
   key: string;
@@ -11,7 +11,7 @@ export interface TableColumn {
   width?: number;
   align?: "left" | "right" | "center";
   format?: (value: any) => string;
-  color?: (value: any) => chalk.Chalk;
+  color?: (value: any) => ChalkInstance;
 }
 
 export interface BoxOptions {
@@ -362,9 +362,10 @@ export function alignText(text: string, width: number, align: "left" | "right" |
   switch (align) {
     case "right":
       return " ".repeat(padding) + text;
-    case "center":
+    case "center": {
       const leftPad = Math.floor(padding / 2);
       return " ".repeat(leftPad) + text + " ".repeat(padding - leftPad);
+    }
     default:
       return text + " ".repeat(padding);
   }
@@ -374,7 +375,8 @@ export function alignText(text: string, width: number, align: "left" | "right" |
  * Strip ANSI codes from string
  */
 export function stripAnsi(str: string): string {
-  return str.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, "");
+  const ansiPattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[a-zA-Z]`, "g");
+  return str.replace(ansiPattern, "");
 }
 
 /**

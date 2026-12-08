@@ -7,9 +7,12 @@
  * Sanitize string input by removing dangerous characters
  */
 export function sanitizeString(input: string): string {
-  return input
-    .replace(/[<>]/g, '') // Remove HTML tags
-    .replace(/[\x00-\x1F\x7F]/g, '') // Remove control characters
+  return Array.from(input.replace(/[<>]/g, '')) // Remove HTML tags
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code > 0x1f && code !== 0x7f; // Remove control characters
+    })
+    .join('')
     .trim();
 }
 
@@ -185,7 +188,7 @@ export function parseFloatSafe(value: string | number, defaultValue = 0): number
 /**
  * Validate object against schema
  */
-export function validateSchema<T>(
+export function validateSchema(
   data: unknown,
   schema: Record<string, (value: any) => boolean>
 ): { valid: boolean; errors: string[] } {

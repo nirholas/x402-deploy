@@ -3,7 +3,7 @@ import { prompt } from "../prompt.js";
 import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
-import { detectProject, detectProjectType } from "../../utils/detect.js";
+import { detectProject } from "../../utils/detect.js";
 import { X402Config, X402ConfigSchema } from "../../types/config.js";
 
 export async function upgradeCommand(): Promise<void> {

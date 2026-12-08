@@ -3,10 +3,10 @@
  */
 
 import { X402Config, DeployProvider } from "../types/config.js";
-import { RailwayDeployer, RailwayDeployResult, createRailwayDeployer, deployToRailway } from "./railway.js";
-import { FlyDeployer, FlyDeployResult, createFlyDeployer, deployToFly } from "./fly.js";
-import { VercelDeployer, VercelDeployResult, createVercelDeployer, deployToVercel } from "./vercel.js";
-import { DockerDeployer, DockerDeployResult, createDockerDeployer, deployWithDocker } from "./docker.js";
+import { createRailwayDeployer, deployToRailway } from "./railway.js";
+import { createFlyDeployer, deployToFly } from "./fly.js";
+import { createVercelDeployer, deployToVercel } from "./vercel.js";
+import { createDockerDeployer } from "./docker.js";
 
 /**
  * Generic deploy result
@@ -200,8 +200,7 @@ export async function checkDeploymentStatus(
 ): Promise<{ status: string; url?: string }> {
   switch (provider) {
     case "railway": {
-      const deployer = createRailwayDeployer(options.apiToken);
-      // Would need to implement getDeploymentStatus method
+      // The Railway deployer has no status lookup, so the status is reported as unknown.
       return { status: "unknown" };
     }
 

@@ -80,8 +80,9 @@ export async function deployCommand(options: DeployOptions): Promise<void> {
   // Step 5: Build project
   const buildSpinner = ora("Building project...").start();
   try {
-    const buildResult = await buildProject(config, process.cwd());
-    buildSpinner.succeed(`Built successfully (${buildResult.duration || 0}ms)`);
+    const buildStart = Date.now();
+    await buildProject(config, process.cwd());
+    buildSpinner.succeed(`Built successfully (${Date.now() - buildStart}ms)`);
   } catch (error) {
     buildSpinner.fail("Build failed");
     console.error(chalk.red(`\n${error}\n`));
@@ -106,7 +107,7 @@ export async function deployCommand(options: DeployOptions): Promise<void> {
     try {
       await registerWithX402Scan(config, deployResult.url);
       registerSpinner.succeed("Registered on x402scan.com");
-    } catch (error) {
+    } catch {
       registerSpinner.warn("x402scan registration failed (non-critical)");
     }
   }

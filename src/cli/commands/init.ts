@@ -5,11 +5,9 @@ import ora from "ora";
 import { prompt } from "../prompt.js";
 import { 
   X402Config, 
-  X402ConfigSchema, 
-  DEFAULT_CONFIG,
   ProjectType 
 } from "../../types/config.js";
-import { detectProject, detectProjectType } from "../../utils/detect.js";
+import { detectProject } from "../../utils/detect.js";
 
 interface InitOptions {
   yes?: boolean;

@@ -205,7 +205,7 @@ async function followLogs(deploymentUrl: string, projectName: string): Promise<v
         }
       }
     }
-  } catch (error) {
+  } catch {
     console.log(chalk.yellow("\nStream disconnected. Retrying in 5s...\n"));
     await new Promise(resolve => setTimeout(resolve, 5000));
     return followLogs(deploymentUrl, projectName);

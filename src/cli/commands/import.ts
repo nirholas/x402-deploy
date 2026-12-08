@@ -8,7 +8,7 @@ import ora from "ora";
 import fs from "fs-extra";
 import path from "path";
 import { prompt } from "../prompt.js";
-import { X402ConfigSchema, X402Config } from "../../types/config.js";
+import { X402ConfigSchema, X402Config, NetworkSchema, ProjectTypeSchema } from "../../types/config.js";
 
 interface ImportOptions {
   source?: string;
@@ -183,16 +183,30 @@ export async function importCommand(options: ImportOptions): Promise<void> {
 async function importFromEnv(configPath: string, options: ImportOptions): Promise<void> {
   const spinner = ora("Reading environment variables...").start();
   
+  const projectType = ProjectTypeSchema.safeParse(process.env.X402_PROJECT_TYPE || "express-api");
+  const network = NetworkSchema.safeParse(process.env.X402_NETWORK || "eip155:8453");
+  if (!projectType.success || !network.success) {
+    spinner.fail("Invalid environment configuration");
+    if (!projectType.success) {
+      console.error(chalk.red(`\nX402_PROJECT_TYPE must be one of: ${ProjectTypeSchema.options.join(", ")}\n`));
+    }
+    if (!network.success) {
+      console.error(chalk.red(`\nX402_NETWORK must be one of: ${NetworkSchema.options.join(", ")}\n`));
+    }
+    process.exit(1);
+  }
+
   const config: Partial<X402Config> = {
     name: process.env.X402_PROJECT_NAME || "api",
-    type: (process.env.X402_PROJECT_TYPE || "express") as any,
+    type: projectType.data,
     payment: {
       wallet: process.env.X402_WALLET || "",
-      network: process.env.X402_NETWORK || "eip155:8453",
+      network: network.data,
       token: process.env.X402_TOKEN || "USDC",
       facilitator: process.env.X402_FACILITATOR || "https://facilitator.x402.dev",
     },
     pricing: {
+      model: "per-call",
       default: process.env.X402_DEFAULT_PRICE || "$0.001",
       routes: {},
     },
@@ -210,6 +224,7 @@ async function importFromEnv(configPath: string, options: ImportOptions): Promis
   if (process.env.X402_DISCOVERY_ENABLED === "true") {
     config.discovery = {
       enabled: true,
+      autoRegister: true,
       instructions: process.env.X402_DISCOVERY_INSTRUCTIONS || "",
     };
   }
