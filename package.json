@@ -1,7 +1,7 @@
 {
   "name": "@nirholas/x402-deploy",
   "version": "0.1.3",
-  "description": "1-click deployment and monetization for MCP servers and APIs with x402 payments",
+  "description": "CLI and library that turns an API or MCP server into a paid x402 service: HTTP 402 payment gateway, deploy to Railway, Fly.io, Vercel or Docker, and earnings reports.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -61,22 +61,33 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:coverage": "vitest run --coverage",
     "prepublishOnly": "npm run build",
-    "ci": "pnpm lint && pnpm typecheck && pnpm test"
+    "ci": "npm run lint && npm run typecheck && npm test"
   },
   "keywords": [
     "x402",
+    "http-402",
+    "payment-required",
     "mcp",
-    "payments",
-    "monetization",
+    "mcp-server",
+    "model-context-protocol",
+    "api-monetization",
+    "pay-per-call",
+    "usdc",
+    "stablecoin-payments",
+    "ai-agents",
     "deploy",
-    "ai",
-    "crypto"
+    "cli",
+    "typescript"
   ],
   "author": "nirholas",
   "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/nirholas/x402-deploy#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nirholas/x402-deploy.git"
+    "url": "git+https://github.com/nirholas/x402-deploy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-deploy/issues"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
