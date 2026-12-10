@@ -107,7 +107,7 @@ describe("Deployment Integration", () => {
 
       const dockerfile = generateDockerfile(nextConfig, "nextjs");
 
-      expect(dockerfile).toContain("FROM node:20-alpine");
+      expect(dockerfile).toContain("FROM node:24-alpine");
       expect(dockerfile).toContain("next");
     });
 

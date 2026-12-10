@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { Command } from "commander";
 import chalk from "chalk";
 import { initCommand } from "./commands/init.js";
@@ -29,6 +30,9 @@ import {
   marketplaceReviewCommand,
 } from "./commands/marketplace.js";
 
+// dist/cli/index.js and src/cli/index.ts both sit two levels below the package root.
+const { version } = createRequire(import.meta.url)("../../package.json") as { version: string };
+
 const program = new Command();
 
 // Beautiful ASCII banner
@@ -46,7 +50,7 @@ console.log(chalk.cyan(`
 program
   .name("x402-deploy")
   .description("Monetize any API or MCP server in minutes")
-  .version("0.1.0");
+  .version(version);
 
 // Core commands
 program
