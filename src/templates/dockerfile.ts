@@ -220,7 +220,7 @@ export function generateNextjsDockerfile(config: X402Config): string {
 # Version: ${config.version}
 
 # ==================== Dependencies Stage ====================
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 
 RUN apk add --no-cache libc6-compat
 
@@ -239,7 +239,7 @@ RUN if [ -f pnpm-lock.yaml ]; then \\
     fi
 
 # ==================== Build Stage ====================
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -252,7 +252,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ==================== Production Stage ====================
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 
 LABEL org.opencontainers.image.title="${config.name}"
 LABEL org.opencontainers.image.description="${config.description || "x402-enabled Next.js"}"

@@ -12,7 +12,7 @@ jobs:
     
     strategy:
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [22, 24]
     
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
       
       - name: Upload coverage
         uses: codecov/codecov-action@v4
-        if: matrix.node-version == 20
+        if: matrix.node-version == 24
         with:
           files: ./coverage/coverage-final.json
           fail_ci_if_error: false
@@ -70,7 +70,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       
       - name: Install pnpm
         uses: pnpm/action-setup@v2
@@ -108,7 +108,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       
       - name: Install pnpm
         uses: pnpm/action-setup@v2
@@ -146,7 +146,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       
       - name: Install pnpm
         uses: pnpm/action-setup@v2
@@ -173,7 +173,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           registry-url: 'https://registry.npmjs.org'
       
       - name: Install pnpm
