@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { verifyPayment, PaymentVerification } from "./payment-verifier.js";
-import { settlePayment, paymentKey, ReplayGuard } from "./settlement.js";
+import { settlePayment, paymentKey, headerDigest, PaymentLedger } from "./settlement.js";
+import type { CachedPaidResponse } from "./settlement.js";
 import { getPriceForRoute, checkRateLimit, trackRequest } from "./helpers.js";
 import type { PricingMatch } from "./helpers.js";
 import type { X402Config } from "../types/config.js";
@@ -11,6 +12,11 @@ export interface X402MiddlewareOptions {
   testMode?: boolean;
   onPaymentVerified?: (payment: PaymentVerification) => void;
   onPaymentFailed?: (error: Error, req: Request) => void;
+  /**
+   * Ledger of spent payment authorizations. Defaults to a fresh per-middleware
+   * ledger; pass one to share it between middleware instances.
+   */
+  ledger?: PaymentLedger;
 }
 
 export interface X402Headers {
@@ -24,7 +30,7 @@ export interface X402Headers {
  */
 export function x402Middleware(options: X402MiddlewareOptions) {
   const { config, facilitatorUrl, testMode, onPaymentVerified, onPaymentFailed } = options;
-  const replayGuard = new ReplayGuard();
+  const ledger = options.ledger ?? new PaymentLedger();
   const resolvedFacilitator = facilitatorUrl || config.payment.facilitator || "https://facilitator.x402.dev";
   
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -46,6 +52,17 @@ export function x402Middleware(options: X402MiddlewareOptions) {
       if (!paymentHeader) {
         // No payment provided - return 402 with payment requirements
         return send402Response(res, pricing, config);
+      }
+
+      // A retry of a payment that already bought this route gets the original
+      // result before re-verifying: once settled, the facilitator may (rightly)
+      // reject the spent authorization.
+      const claimKey = paymentKey(paymentHeader);
+      const digest = headerDigest(paymentHeader);
+      if (!testMode) {
+        const known = ledger.lookup(claimKey, route, digest);
+        if (known?.kind === "replay") return replayPaidResponse(res, known.response);
+        if (known?.kind === "in_progress") return sendInProgress(res);
       }
 
       // Step 3: Verify the payment
@@ -82,31 +99,59 @@ export function x402Middleware(options: X402MiddlewareOptions) {
         });
       }
 
-      // Step 5: Claim the authorization so it cannot buy a second request,
-      // then settle it on-chain. The resource is only released after the
-      // facilitator confirms settlement.
+      // Step 5: Claim the authorization so it buys exactly one execution of
+      // this route, then settle it on-chain. The resource is only released
+      // after the facilitator confirms settlement.
       let txHash = verification.txHash;
-      const claimKey = paymentKey(paymentHeader);
+      let claimed = false;
       if (!testMode) {
-        if (!replayGuard.claim(claimKey)) {
-          return res.status(402).json({
-            error: "payment_already_used",
-            message: "This payment authorization has already been used. Sign a new payment.",
-            required: buildPaymentRequirements(pricing, config),
-          });
+        const claim = ledger.claim(claimKey, route, digest);
+        switch (claim.kind) {
+          case "in_progress":
+            return sendInProgress(res);
+          case "other_resource":
+            return res.status(402).json({
+              error: "payment_already_used",
+              message: `This payment authorization already bought ${claim.route}. Sign a new payment for ${route}.`,
+              required: buildPaymentRequirements(pricing, config),
+            });
+          case "spent":
+            return res.status(402).json({
+              error: "payment_already_used",
+              message: "This payment authorization has already been used. Sign a new payment.",
+              required: buildPaymentRequirements(pricing, config),
+            });
+          case "replay":
+            return replayPaidResponse(res, claim.response);
+          case "claimed":
+            claimed = true;
+            break;
         }
 
-        const settlement = await settlePayment({
-          paymentHeader,
-          expectedPrice: pricing.price,
-          expectedPayTo: config.payment.wallet,
-          network: config.payment.network,
-          facilitatorUrl: resolvedFacilitator,
-        });
+        let settlement;
+        try {
+          settlement = await settlePayment({
+            paymentHeader,
+            expectedPrice: pricing.price,
+            expectedPayTo: config.payment.wallet,
+            network: config.payment.network,
+            facilitatorUrl: resolvedFacilitator,
+          });
+        } catch (error) {
+          ledger.release(claimKey);
+          throw error;
+        }
 
         if (!settlement.success) {
-          replayGuard.release(claimKey);
+          ledger.release(claimKey);
           onPaymentFailed?.(new Error(settlement.error || "Settlement failed"), req);
+          if (settlement.uncertain) {
+            return res.status(502).json({
+              error: "settlement_state_unknown",
+              message: `The facilitator did not confirm settlement: ${settlement.error}. Retrying with the same payment is safe: its authorization nonce can be spent at most once, so it cannot be charged twice.`,
+              retryable: true,
+            });
+          }
           return res.status(402).json({
             error: "payment_settlement_failed",
             message: settlement.error,
@@ -127,16 +172,21 @@ export function x402Middleware(options: X402MiddlewareOptions) {
         timestamp: Date.now(),
       };
 
-      // Track the request
-      await trackRequest({
-        route,
-        payer: verification.payer,
-        amount: pricing.price,
-        config,
-        duration: Date.now() - startTime,
-        txHash,
-        network: config.payment.network,
-      });
+      // Track the request. The payment has settled, so a tracking failure
+      // must not keep the buyer from the resource they paid for.
+      try {
+        await trackRequest({
+          route,
+          payer: verification.payer,
+          amount: pricing.price,
+          config,
+          duration: Date.now() - startTime,
+          txHash,
+          network: config.payment.network,
+        });
+      } catch (error) {
+        console.error("x402 request tracking failed:", error);
+      }
 
       // Add response header with payment confirmation
       res.setHeader("x-payment-response", JSON.stringify({
@@ -144,6 +194,11 @@ export function x402Middleware(options: X402MiddlewareOptions) {
         txHash,
         balance: verification.remainingBalance,
       }));
+
+      if (claimed) {
+        const settledTx = txHash;
+        captureResponse(res, ledger.maxResponseBytes, (response) => ledger.complete(claimKey, settledTx, response));
+      }
 
       next();
     } catch (error) {
@@ -156,6 +211,97 @@ export function x402Middleware(options: X402MiddlewareOptions) {
       });
     }
   };
+}
+
+function sendInProgress(res: Response) {
+  res.setHeader("Retry-After", "1");
+  return res.status(409).json({
+    error: "payment_in_progress",
+    message: "This payment authorization is already being settled for another request. Retry shortly to receive its result.",
+  });
+}
+
+/**
+ * Serve the original result of a payment that already bought this route,
+ * without running the handler (or charging) again.
+ */
+function replayPaidResponse(res: Response, response: CachedPaidResponse) {
+  for (const [name, value] of Object.entries(response.headers)) {
+    res.setHeader(name, value);
+  }
+  res.setHeader("x-payment-replay", "original");
+  res.status(response.status);
+  res.end(response.body);
+}
+
+/**
+ * Record what the downstream handler sends, so a retry of the same payment can
+ * be answered with it. Bodies over maxBytes are not kept. Calls onDone once,
+ * with the response when it finished normally, or undefined when it was too
+ * large, the connection closed early, or res cannot be observed.
+ */
+function captureResponse(
+  res: Response,
+  maxBytes: number,
+  onDone: (response?: CachedPaidResponse) => void,
+) {
+  if (typeof res.on !== "function" || typeof res.write !== "function" || typeof res.end !== "function") {
+    onDone(undefined);
+    return;
+  }
+
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let overflow = false;
+  let done = false;
+
+  const add = (chunk: unknown, encoding: unknown) => {
+    if (overflow || chunk == null || typeof chunk === "function") return;
+    const buf = Buffer.isBuffer(chunk)
+      ? chunk
+      : chunk instanceof Uint8Array
+        ? Buffer.from(chunk)
+        : Buffer.from(String(chunk), typeof encoding === "string" ? (encoding as BufferEncoding) : "utf8");
+    size += buf.length;
+    if (size > maxBytes) {
+      overflow = true;
+      chunks.length = 0;
+      return;
+    }
+    chunks.push(buf);
+  };
+
+  const originalWrite = res.write.bind(res) as (...args: unknown[]) => boolean;
+  const originalEnd = res.end.bind(res) as (...args: unknown[]) => Response;
+  const patchable = res as unknown as {
+    write: (...args: unknown[]) => boolean;
+    end: (...args: unknown[]) => Response;
+  };
+  patchable.write = (...args: unknown[]) => {
+    add(args[0], args[1]);
+    return originalWrite(...args);
+  };
+  patchable.end = (...args: unknown[]) => {
+    add(args[0], args[1]);
+    return originalEnd(...args);
+  };
+
+  const finish = (response?: CachedPaidResponse) => {
+    if (done) return;
+    done = true;
+    onDone(response);
+  };
+
+  res.on("finish", () => {
+    if (overflow) return finish(undefined);
+    const headers: Record<string, string | string[]> = {};
+    for (const [name, value] of Object.entries(res.getHeaders())) {
+      if (value === undefined) continue;
+      headers[name] = Array.isArray(value) ? value : String(value);
+    }
+    finish({ status: res.statusCode, headers, body: Buffer.concat(chunks) });
+  });
+  res.on("close", () => finish(undefined));
 }
 
 /**

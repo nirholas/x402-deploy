@@ -28,7 +28,7 @@ client ---> x402 gateway (added by x402-deploy) ---> your API, unchanged
             analytics, rate limiting, /.well-known/x402 discovery document
 ```
 
-The gateway verifies each payment through a facilitator and releases the resource only after settlement succeeds. It also rejects an EIP-3009 authorization that already bought a request (replay guard). The repository includes a facilitator you can run yourself in [`x402-facilitator/`](x402-facilitator/README.md); the `payment.facilitator` config field points the gateway at any facilitator URL.
+The gateway verifies each payment through a facilitator and releases the resource only after settlement succeeds. Each EIP-3009 authorization buys exactly one execution of one route: reusing it on another route is refused, concurrent duplicates get `409 payment_in_progress`, and resending the identical payment header (a retry after a lost response) returns the original result with `x-payment-replay: original` instead of running the handler again. A settlement the facilitator never answered is reported as `502 settlement_state_unknown`, which is safe to retry. The repository includes a facilitator you can run yourself in [`x402-facilitator/`](x402-facilitator/README.md); the `payment.facilitator` config field points the gateway at any facilitator URL.
 
 ## What it detects
 
