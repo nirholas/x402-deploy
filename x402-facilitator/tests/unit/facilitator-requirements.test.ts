@@ -147,3 +147,30 @@ describe('Facilitator.verify requirements binding', () => {
     expect(res).toMatchObject({ isValid: false, invalidReason: 'Asset mismatch' });
   });
 });
+
+// Regression: with no requirements, verify fell back to the requirements-unaware
+// legacy check and settle broadcast whatever the payer had signed.
+describe('Facilitator fails closed without requirements', () => {
+  let facilitator: Facilitator;
+
+  beforeEach(() => {
+    mockVerifyTypedData.mockReset();
+    mockVerifyTypedData.mockResolvedValue(true);
+    facilitator = new Facilitator({
+      privateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
+      chains: [{ chainId: 8453, rpcUrl: 'https://base.example.com' }],
+    } as ConstructorParameters<typeof Facilitator>[0]);
+  });
+
+  it('rejects verify when no requirements are supplied', async () => {
+    const res = await facilitator.verify(makePayment());
+    expect(res.isValid).toBe(false);
+    expect(res).toMatchObject({ invalidReason: expect.stringContaining('requirements') });
+  });
+
+  it('refuses to settle when no requirements are supplied', async () => {
+    const res = await facilitator.settle(makePayment());
+    expect(res.success).toBe(false);
+    expect(res.errorReason).toContain('requirements');
+  });
+});

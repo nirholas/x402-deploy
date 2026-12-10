@@ -48,6 +48,7 @@ export function buildFacilitatorRequest(
   return {
     paymentPayload: payment,
     paymentRequirements: {
+      x402Version: 1,
       chainId,
       asset,
       payTo: terms.expectedPayTo,

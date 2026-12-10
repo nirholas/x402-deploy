@@ -18,6 +18,8 @@ vi.mock("../../src/gateway/helpers.js", () => ({
 }));
 
 import { x402Middleware } from "../../src/gateway/middleware.js";
+import { buildFacilitatorRequest } from "../../src/gateway/payment-verifier.js";
+import { paymentRequiredSchema } from "../../x402-facilitator/src/middleware/validate.js";
 import type { X402Config } from "../../src/types/config.js";
 
 const WALLET = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb1";
@@ -175,5 +177,14 @@ describe("x402 gateway settlement", () => {
 
     await middleware(req(header("0xee")), res(), next as NextFunction);
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends requirements the bundled facilitator's /verify and /settle schema accepts", () => {
+    const body = buildFacilitatorRequest(
+      JSON.parse(Buffer.from(header("0xff"), "base64").toString()),
+      { expectedPrice: "$0.01", expectedPayTo: WALLET, network: "eip155:8453" },
+    );
+    const parsed = paymentRequiredSchema.safeParse(body.paymentRequirements);
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
   });
 });

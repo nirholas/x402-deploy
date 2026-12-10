@@ -14,7 +14,7 @@ import type {
   PaymentRequirements,
 } from '../types/index.js';
 import { ERC20_TRANSFER_WITH_AUTHORIZATION_ABI } from '../abi/erc20-permit.js';
-import { verifyPayment, verifyPaymentForRequirements } from './verifier.js';
+import { verifyPaymentForRequirements } from './verifier.js';
 import { logger } from '../utils/logger.js';
 import { metrics } from '../utils/metrics.js';
 
@@ -88,9 +88,10 @@ export class Facilitator {
     const start = Date.now();
 
     try {
+      // Fail closed: a payment is only valid against the merchant's requirements.
       const result = requirements
         ? await verifyPaymentForRequirements(payment, requirements)
-        : await verifyPayment(payment);
+        : { valid: false, reason: 'Payment requirements are required to verify a payment' };
 
       metrics.verifyRequests.inc({ valid: String(result.valid) });
       metrics.verifyLatency.observe(Date.now() - start);
