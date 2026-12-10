@@ -14,11 +14,11 @@ cd my-awesome-api
 # Initialize (detects project automatically)
 x402-deploy init
 
-# Deploy (creates wallet, deploys, registers)
+# Deploy (builds, deploys, registers with x402scan)
 x402-deploy deploy
 
 # Watch earnings
-x402-deploy dashboard
+x402-deploy dashboard my-project
 ```
 
 ## Example 2
@@ -40,7 +40,7 @@ x402-deploy dashboard
 ## Example 3
 
 ```bash
-x402-deploy dashboard
+x402-deploy dashboard my-project
 ```
 
 ## Example 4
@@ -61,12 +61,12 @@ x402-deploy dashboard
 x402-deploy init              # Initialize project
 x402-deploy deploy            # Deploy to cloud
 x402-deploy deploy --dry-run  # Preview deployment
-x402-deploy dashboard         # Live earnings dashboard
+x402-deploy dashboard my-project   # Earnings dashboard
 x402-deploy pricing           # Manage pricing
 x402-deploy status            # Check deployment status
 x402-deploy logs              # View deployment logs
 x402-deploy withdraw          # Withdraw earnings
-x402-deploy export --csv      # Export analytics
+x402-deploy analytics --export csv   # Export analytics to a CSV file
 ```
 
 

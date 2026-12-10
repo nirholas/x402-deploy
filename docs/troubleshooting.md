@@ -266,19 +266,14 @@ curl https://x402.org/facilitator/health
 
 **Solutions:**
 
-1. Check analytics is enabled:
+1. Check what analytics has recorded:
 ```bash
-x402-deploy status --analytics
+x402-deploy analytics
 ```
 
-2. Force analytics sync:
+2. Check the local analytics files:
 ```bash
-x402-deploy dashboard --sync
-```
-
-3. Check local database:
-```bash
-ls -la .x402/analytics.db
+ls -la .x402/analytics
 ```
 
 4. Rebuild analytics database:
@@ -360,14 +355,14 @@ x402-deploy tx --hash 0xabc...
 echo $TERM  # Should be xterm-256color or similar
 ```
 
-2. Try minimal mode:
+2. Try compact mode:
 ```bash
-x402-deploy dashboard --minimal
+x402-deploy dashboard my-project --compact
 ```
 
 3. Use JSON output:
 ```bash
-x402-deploy dashboard --json
+x402-deploy dashboard my-project --json
 ```
 
 ### No earnings showing

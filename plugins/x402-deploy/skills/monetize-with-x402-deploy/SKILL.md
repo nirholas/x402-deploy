@@ -5,7 +5,7 @@ description: Wrap an existing API or MCP server with x402 pay-per-call pricing u
 
 # x402-deploy
 
-`@nirholas/x402-deploy` (npm, 0.1.3) adds an x402 payment gateway in front of an Express, Fastify, Next.js, FastAPI, generic Node or Python API, or an MCP server (`@modelcontextprotocol/sdk`). Bins: `x402-deploy` and `x402`. Run it from the root of the project to monetize.
+`@nirholas/x402-deploy` (npm, 0.1.3) adds an x402 payment gateway in front of an Express, Hono, Next.js or FastAPI API, or an MCP server (`@modelcontextprotocol/sdk`). Bins: `x402-deploy` and `x402`. Run it from the root of the project to monetize.
 
 ```bash
 npx -y -p @nirholas/x402-deploy x402-deploy init       # or: npm install -g @nirholas/x402-deploy

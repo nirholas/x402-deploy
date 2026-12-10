@@ -3,15 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>x402-deploy — Monetize any API in 5 minutes</title>
-    <meta name="description" content="Turn any API or MCP server into a paid service. One command. Zero code changes. Enterprise-ready.">
-    <meta name="keywords" content="API monetization, x402, MCP server, deployment, crypto payments, developer tools">
-    
-    <!-- Open Graph -->
-    <meta property="og:title" content="x402-deploy — Monetize any API in 5 minutes">
-    <meta property="og:description" content="Turn any API or MCP server into a paid service. One command. Zero code changes.">
+    <title>x402-deploy: CLI to monetize APIs and MCP servers with x402 payments</title>
+    <meta name="description" content="x402-deploy is a CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.">
+    <link rel="canonical" href="https://x402-deploy-web.modelcontextprotocol.name/">
+
+    <!-- Open Graph and Twitter -->
+    <meta property="og:title" content="x402-deploy: CLI to monetize APIs and MCP servers with x402 payments">
+    <meta property="og:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
     <meta property="og:type" content="website">
-    
+    <meta property="og:url" content="https://x402-deploy-web.modelcontextprotocol.name/">
+    <meta property="og:site_name" content="x402-deploy">
+    <meta property="og:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="x402-deploy: CLI to monetize APIs and MCP servers with x402 payments">
+    <meta name="twitter:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"x402-deploy","description":"CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.","applicationCategory":"DeveloperApplication","operatingSystem":"Node.js 22.20+ or 24.5+","softwareVersion":"0.1.3","url":"https://x402-deploy-web.modelcontextprotocol.name/","downloadUrl":"https://www.npmjs.com/package/@nirholas/x402-deploy","codeRepository":"https://github.com/nirholas/x402-deploy","programmingLanguage":"TypeScript","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"}}</script>
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -279,7 +287,9 @@
         }
         
         .feature-icon {
-            font-size: 48px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 36px;
             margin-bottom: 20px;
             display: block;
         }
@@ -617,23 +627,23 @@
             <ul class="nav-links">
                 <li><a href="#features">Features</a></li>
                 <li><a href="#how">How it works</a></li>
-                <li><a href="#pricing">Pricing</a></li>
-                <li><a href="https://github.com/nirholas/universal-crypto-mcp" target="_blank">GitHub</a></li>
+                <li><a href="#faq">FAQ</a></li>
+                <li><a href="https://github.com/nirholas/x402-deploy" target="_blank" rel="noopener">GitHub</a></li>
             </ul>
         </div>
     </nav>
 
     <!-- Hero Section -->
-    <section class="hero">
+    <header class="hero">
         <div class="hero-content">
-            <h1>Monetize any API<br>in 5 minutes</h1>
-            <p>Turn any API or MCP server into a paid service. One command. Zero code changes. Enterprise-ready.</p>
-            
+            <h1>Turn an API or MCP server<br>into a paid x402 service</h1>
+            <p>x402-deploy is a CLI and library that wraps your API or MCP server in an HTTP 402 payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.</p>
+
             <div class="cta-group">
                 <a href="#how" class="btn btn-primary">Get Started</a>
-                <a href="https://github.com/nirholas/universal-crypto-mcp" class="btn btn-secondary">View on GitHub</a>
+                <a href="https://github.com/nirholas/x402-deploy" class="btn btn-secondary">View on GitHub</a>
             </div>
-            
+
             <div class="code-demo">
                 <div class="terminal">
                     <div class="terminal-header">
@@ -643,77 +653,78 @@
                     </div>
                     <div class="terminal-body">
                         <div class="terminal-line"><span class="prompt">$</span> <span class="command">npm install -g @nirholas/x402-deploy</span></div>
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy init</span></div>
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy deploy --dry-run</span></div>
                         <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy deploy</span></div>
-                        <div class="terminal-line"><span class="output">✓ Deploying to Railway...</span></div>
-                        <div class="terminal-line"><span class="success">✓ Live at https://my-api.up.railway.app</span></div>
                     </div>
                 </div>
             </div>
         </div>
-    </section>
+    </header>
 
-    <!-- Stats -->
+    <main>
+    <!-- Facts -->
     <div class="stats">
         <div class="stat">
-            <div class="stat-number">&lt;5m</div>
-            <div class="stat-label">Time to deploy</div>
+            <div class="stat-number">4</div>
+            <div class="stat-label">Deploy targets</div>
         </div>
         <div class="stat">
-            <div class="stat-number">0</div>
-            <div class="stat-label">Code changes needed</div>
+            <div class="stat-number">5</div>
+            <div class="stat-label">EVM networks</div>
         </div>
         <div class="stat">
-            <div class="stat-number">8+</div>
-            <div class="stat-label">Deployment platforms</div>
+            <div class="stat-number">3</div>
+            <div class="stat-label">Stablecoins (USDC, USDT, DAI)</div>
         </div>
         <div class="stat">
-            <div class="stat-number">100%</div>
-            <div class="stat-label">Revenue ownership</div>
+            <div class="stat-number">20</div>
+            <div class="stat-label">CLI commands</div>
         </div>
     </div>
 
     <!-- Features Section -->
     <section class="section" id="features">
         <div class="section-header">
-            <h2>Everything you need.</h2>
-            <p>Production-ready infrastructure for API monetization. No surprises.</p>
+            <h2>What it does</h2>
+            <p>Everything here is implemented in the repository.</p>
         </div>
-        
+
         <div class="features-grid">
             <div class="feature-card">
-                <span class="feature-icon">⚡</span>
-                <h3>Instant Deploy</h3>
-                <p>One command deploys to Railway, Fly.io, Vercel, or Docker. Automatic SSL, scaling, and monitoring.</p>
+                <span class="feature-icon">402</span>
+                <h3>Payment gateway</h3>
+                <p>Requests without payment get a 402 with the price. Paid requests are verified and settled through a facilitator before your resource is released, with a replay guard on the EIP-3009 nonce.</p>
             </div>
-            
+
             <div class="feature-card">
-                <span class="feature-icon">💰</span>
-                <h3>Crypto Payments</h3>
-                <p>Accept USDC, USDT, DAI on Base, Arbitrum, Polygon. Sub-second verification. Zero platform fees.</p>
+                <span class="feature-icon">CLI</span>
+                <h3>Deploy from the terminal</h3>
+                <p>Railway, Fly.io, Vercel or Docker. Run <code>deploy --dry-run</code> to preview the plan first.</p>
             </div>
-            
+
             <div class="feature-card">
-                <span class="feature-icon">📊</span>
-                <h3>Live Dashboard</h3>
-                <p>Real-time earnings, usage analytics, and customer insights. Beautiful terminal and web UI.</p>
+                <span class="feature-icon">USDC</span>
+                <h3>Stablecoin payments</h3>
+                <p>USDC on Base, Base Sepolia, Arbitrum One, Polygon and Ethereum, plus USDT and DAI where configured. Payments settle to the wallet address you set.</p>
             </div>
-            
+
             <div class="feature-card">
-                <span class="feature-icon">🔍</span>
-                <h3>Auto-Discovery</h3>
-                <p>Automatic listing on x402scan.com marketplace. Get found by AI agents and developers.</p>
+                <span class="feature-icon">MCP</span>
+                <h3>MCP servers</h3>
+                <p>Projects that use <code>@modelcontextprotocol/sdk</code> are detected, and <code>wrapMcpServer</code> puts the gateway in front of the <code>/mcp</code> endpoint.</p>
             </div>
-            
+
             <div class="feature-card">
-                <span class="feature-icon">🛡️</span>
-                <h3>Enterprise Security</h3>
-                <p>Fraud detection, KYC/AML compliance, audit logging. SOC2-ready from day one.</p>
+                <span class="feature-icon">$/call</span>
+                <h3>Route pricing</h3>
+                <p>Per-call, tiered, subscription and dynamic models, with wildcard patterns such as <code>GET /api/*</code> and optional per-route rate limits.</p>
             </div>
-            
+
             <div class="feature-card">
-                <span class="feature-icon">📈</span>
-                <h3>Smart Pricing</h3>
-                <p>Dynamic pricing, volume discounts, subscriptions. ML-optimized revenue maximization.</p>
+                <span class="feature-icon">scan</span>
+                <h3>Discovery and analytics</h3>
+                <p>Optional x402scan registration, a <code>/.well-known/x402</code> document, and <code>analytics</code>, <code>watch</code> and <code>withdraw</code> commands.</p>
             </div>
         </div>
     </section>
@@ -722,180 +733,72 @@
     <section class="section" id="how">
         <div class="section-header">
             <h2>How it works</h2>
-            <p>Three steps. Five minutes. Start earning.</p>
+            <p>Three commands from an existing project to a deployed paid service.</p>
         </div>
-        
+
         <div class="steps">
             <div class="step">
                 <div class="step-number">1</div>
                 <h3>Initialize</h3>
-                <p>Run <code>x402-deploy init</code> in your API directory. Automatically detects Express, Fastify, Next.js, FastAPI, and more.</p>
+                <p>Run <code>x402-deploy init</code> in your project. It detects MCP servers, Express, Hono, Next.js and FastAPI, then asks for your receiving wallet address, network, pricing and provider.</p>
             </div>
-            
+
             <div class="step">
                 <div class="step-number">2</div>
                 <h3>Deploy</h3>
-                <p>Run <code>x402-deploy deploy</code>. Creates wallet, wraps API with payment gateway, deploys to your platform of choice.</p>
+                <p>Run <code>x402-deploy deploy</code>. It builds the project with the gateway wrapper and deploys it to the provider in your config.</p>
             </div>
-            
+
             <div class="step">
                 <div class="step-number">3</div>
-                <h3>Earn</h3>
-                <p>Watch <code>x402-deploy dashboard</code>. See real-time earnings as AI agents and developers use your API.</p>
+                <h3>Track earnings</h3>
+                <p>Use <code>x402-deploy analytics</code> for route stats, or <code>x402-deploy dashboard &lt;project&gt;</code> if you run a dashboard API.</p>
             </div>
         </div>
     </section>
 
-    <!-- Capabilities -->
-    <section class="section">
+    <!-- FAQ -->
+    <section class="section" id="faq">
         <div class="section-header">
-            <h2>Enterprise-ready</h2>
-            <p>Built for scale from the start</p>
+            <h2>FAQ</h2>
+            <p>Short answers. The README has the full list.</p>
         </div>
-        
+
         <div class="capabilities">
             <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🌐</span>
-                    Multi-Chain Support
-                </div>
-                <div class="capability-desc">
-                    Accept payments on Base, Arbitrum, Polygon, and Ethereum. Automatic chain selection for lowest fees.
-                </div>
+                <div class="capability-title">What is x402?</div>
+                <div class="capability-desc">An open protocol that uses the HTTP 402 Payment Required status for per-request stablecoin payments. x402-deploy adds it to your API or MCP server.</div>
             </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🔄</span>
-                    Subscription Models
-                </div>
-                <div class="capability-desc">
-                    Offer pay-per-call, monthly subscriptions, or credit bundles. Flexible pricing to maximize revenue.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">📡</span>
-                    Load Balancing
-                </div>
-                <div class="capability-desc">
-                    Built-in clustering and Redis caching. Handle millions of requests with zero downtime.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🎨</span>
-                    White-Label
-                </div>
-                <div class="capability-desc">
-                    Custom branding, domains, and checkout flows. Multi-tenant architecture for agencies.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🔒</span>
-                    Fraud Protection
-                </div>
-                <div class="capability-desc">
-                    7-layer fraud detection with ML. Blocks duplicate txs, rate limiting, VPN detection, and more.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">📊</span>
-                    Advanced Analytics
-                </div>
-                <div class="capability-desc">
-                    Cohort analysis, funnel tracking, churn prediction. ML-powered insights to grow revenue.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🛠️</span>
-                    SDK Generation
-                </div>
-                <div class="capability-desc">
-                    Auto-generate TypeScript, Python, Go SDKs from your API. Beautiful docs with live examples.
-                </div>
-            </div>
-            
-            <div class="capability">
-                <div class="capability-title">
-                    <span class="capability-icon">🤖</span>
-                    MCP Native
-                </div>
-                <div class="capability-desc">
-                    First-class support for Model Context Protocol. AI agents can discover and pay for your tools.
-                </div>
-            </div>
-        </div>
-    </section>
 
-    <!-- Pricing -->
-    <section class="section" id="pricing">
-        <div class="section-header">
-            <h2>Simple pricing</h2>
-            <p>Keep 100% of your revenue. Forever.</p>
-        </div>
-        
-        <div class="pricing-cards">
-            <div class="pricing-card">
-                <div class="pricing-name">Starter</div>
-                <div class="pricing-price">$0</div>
-                <div class="pricing-period">Forever free</div>
-                <ul class="pricing-features">
-                    <li>Unlimited API calls</li>
-                    <li>One deployment platform</li>
-                    <li>Basic analytics</li>
-                    <li>Community support</li>
-                    <li>Auto-discovery</li>
-                </ul>
-                <a href="#how" class="btn btn-secondary" style="width: 100%;">Get Started</a>
+            <div class="capability">
+                <div class="capability-title">Do I have to change my code?</div>
+                <div class="capability-desc">No. The gateway sits in front of your routes. You can also embed it with <code>wrapExpressApp</code>, <code>wrapMcpServer</code> or <code>x402Middleware</code> from <code>@nirholas/x402-deploy/gateway</code>.</div>
             </div>
-            
-            <div class="pricing-card featured">
-                <div class="pricing-name">Pro</div>
-                <div class="pricing-price">$49</div>
-                <div class="pricing-period">per month</div>
-                <ul class="pricing-features">
-                    <li>Everything in Starter</li>
-                    <li>All deployment platforms</li>
-                    <li>Advanced analytics & ML</li>
-                    <li>Priority support</li>
-                    <li>Custom branding</li>
-                    <li>Team collaboration</li>
-                </ul>
-                <a href="#how" class="btn btn-primary" style="width: 100%;">Start Free Trial</a>
+
+            <div class="capability">
+                <div class="capability-title">Which chains are supported?</div>
+                <div class="capability-desc">Base (recommended), Base Sepolia for testing, Arbitrum One, Polygon and Ethereum. Solana is not supported yet.</div>
             </div>
-            
-            <div class="pricing-card">
-                <div class="pricing-name">Enterprise</div>
-                <div class="pricing-price">Custom</div>
-                <div class="pricing-period">Talk to sales</div>
-                <ul class="pricing-features">
-                    <li>Everything in Pro</li>
-                    <li>White-label platform</li>
-                    <li>Multi-tenant support</li>
-                    <li>SLA guarantees</li>
-                    <li>Dedicated support</li>
-                    <li>Custom integrations</li>
-                </ul>
-                <a href="mailto:sales@x402.dev" class="btn btn-secondary" style="width: 100%;">Contact Sales</a>
+
+            <div class="capability">
+                <div class="capability-title">What does it need?</div>
+                <div class="capability-desc">Node.js 22.20 or newer (or 24.5+), a public wallet address, and a deploy token for Railway, Fly.io or Vercel. Docker needs none.</div>
+            </div>
+
+            <div class="capability">
+                <div class="capability-title">How is it licensed?</div>
+                <div class="capability-desc">All rights reserved. See the <a href="https://github.com/nirholas/x402-deploy/blob/main/LICENSE">LICENSE</a> file.</div>
             </div>
         </div>
     </section>
 
     <!-- CTA Section -->
     <section class="cta-section">
-        <h2>Start earning in 5 minutes</h2>
-        <p>Join thousands of developers monetizing their APIs with x402-deploy. No credit card required.</p>
-        <a href="https://github.com/nirholas/universal-crypto-mcp" class="btn btn-primary">Get Started Free</a>
+        <h2>Try it on a project</h2>
+        <p>Install the CLI from npm, run <code>x402-deploy init</code>, and preview with <code>deploy --dry-run</code>.</p>
+        <a href="https://github.com/nirholas/x402-deploy#quick-start" class="btn btn-primary">Read the quick start</a>
     </section>
+    </main>
 
     <!-- Footer -->
     <footer>
@@ -904,44 +807,33 @@
                 <h4>Product</h4>
                 <ul>
                     <li><a href="#features">Features</a></li>
-                    <li><a href="#pricing">Pricing</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp">Documentation</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/CHANGELOG.md">Changelog</a></li>
+                    <li><a href="#faq">FAQ</a></li>
+                    <li><a href="https://x402-deploy.modelcontextprotocol.name/">Documentation</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CHANGELOG.md">Changelog</a></li>
                 </ul>
             </div>
-            
+
             <div class="footer-section">
                 <h4>Developers</h4>
                 <ul>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp">GitHub</a></li>
-                    <li><a href="https://www.npmjs.com/package/@nirholas/x402-deploy">NPM Package</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/CONTRIBUTING.md">Contributing</a></li>
-                    <li><a href="https://discord.gg/x402">Discord</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy">GitHub</a></li>
+                    <li><a href="https://www.npmjs.com/package/@nirholas/x402-deploy">npm package</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CONTRIBUTING.md">Contributing</a></li>
                 </ul>
             </div>
-            
-            <div class="footer-section">
-                <h4>Company</h4>
-                <ul>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/README.md">About</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/MARKETING.md">Blog</a></li>
-                    <li><a href="mailto:hello@x402.dev">Contact</a></li>
-                    <li><a href="https://twitter.com/nichxbt">Twitter</a></li>
-                </ul>
-            </div>
-            
+
             <div class="footer-section">
                 <h4>Legal</h4>
                 <ul>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/LICENSE">License</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/SECURITY.md">Security</a></li>
-                    <li><a href="https://github.com/nirholas/universal-crypto-mcp/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/LICENSE">License</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/SECURITY.md">Security</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a></li>
                 </ul>
             </div>
         </div>
-        
+
         <div class="footer-bottom">
-            <p>&copy; 2026 x402-deploy. MIT License. Built with ◈ by developers, for developers.</p>
+            <p>&copy; 2026 nirholas. All rights reserved.</p>
         </div>
     </footer>
 

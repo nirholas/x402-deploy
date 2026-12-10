@@ -279,50 +279,17 @@ app.post('/webhook/payments', (req, res) => {
 
 ## Export Data
 
-Export analytics for reporting or analysis.
-
-### CSV Export
+`x402-deploy analytics` writes the top-routes table to a file in the current directory.
 
 ```bash
-# Export all time
-x402-deploy export --csv
+# CSV with the columns route, calls, revenue, avgPayment, percentage
+x402-deploy analytics --period month --export csv
 
-# Export specific period
-x402-deploy export --csv --days 30
-
-# Export to specific file
-x402-deploy export --csv --output earnings-january.csv
+# The full analytics payload as JSON
+x402-deploy analytics --period all --export json
 ```
 
-**Sample CSV Output:**
-
-```csv
-timestamp,from,to,amount,token,route,method,network,txHash
-2024-01-15T12:45:32Z,0x7a2d...,0x742d...,0.10,USDC,POST /api/generate,POST,eip155:8453,0xabc...
-2024-01-15T12:45:28Z,0x3f1c...,0x742d...,0.01,USDC,GET /api/data,GET,eip155:8453,0xdef...
-```
-
-### JSON Export
-
-```bash
-x402-deploy export --json
-x402-deploy export --json --pretty
-```
-
-### Programmatic Export
-
-```typescript
-import { exportAnalytics } from '@nirholas/x402-deploy/dashboard';
-
-const data = await exportAnalytics({
-  format: 'json',
-  period: { days: 30 },
-  includeMetadata: true
-});
-
-// Save to file
-fs.writeFileSync('analytics.json', JSON.stringify(data, null, 2));
-```
+Files are named `analytics-<timestamp>.csv` or `analytics-<timestamp>.json`.
 
 ---
 

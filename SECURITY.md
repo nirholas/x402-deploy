@@ -1,239 +1,25 @@
 # Security Policy
 
-## Reporting a Vulnerability
+x402-deploy handles payment verification and wallet addresses for the services it wraps, so please report problems privately.
 
-We take security seriously at x402-deploy. If you discover a security vulnerability, please report it responsibly.
+## Reporting a vulnerability
 
-### How to Report
+Do not open a public issue. Use GitHub private vulnerability reporting: <https://github.com/nirholas/x402-deploy/security/advisories/new>. Include the affected command or module, steps to reproduce, the impact, and a suggested fix if you have one. Please allow reasonable time for a fix before public disclosure.
 
-**DO NOT** open a public GitHub issue for security vulnerabilities.
+## Supported versions
 
-Instead, please email security concerns to: **security@x402.org**
+Only the latest published `@nirholas/x402-deploy` release (currently 0.1.x) receives security fixes. Update with `npm update -g @nirholas/x402-deploy`.
 
-Include:
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Any suggested fixes
+## Security notes for operators
 
-### Response Timeline
+- **Keys.** `x402-deploy init` asks only for a public receiving address (`payment.wallet`). Never put private keys, API secrets or database credentials in `x402.config.json`. Provide provider tokens (`RAILWAY_TOKEN`, `FLY_API_TOKEN`, `VERCEL_TOKEN`) and any signing key your own deployment needs through the platform's secret manager (`fly secrets set`, Railway project variables, Vercel environment variables).
+- **Facilitator.** The gateway releases a paid resource only after the facilitator verifies and settles the payment, and it rejects an EIP-3009 authorization nonce that already bought a request. Use a facilitator you trust, set with `payment.facilitator`, or run the one in [`x402-facilitator/`](x402-facilitator/README.md).
+- **Prices are server side.** Route prices come from `x402.config.json`; a client can only choose whether to pay.
+- **Rate limits.** A route price can carry a `rateLimit` (`{ "requests": 100, "window": "1h" }`) to limit abuse of expensive routes.
+- **Network.** Serve the deployed gateway over HTTPS and use a trusted RPC provider.
+- **Wallet hygiene.** Use a dedicated wallet for earnings and sweep it regularly to storage you control.
 
-| Stage | Timeline |
-|-------|----------|
-| Initial Response | Within 24 hours |
-| Issue Assessment | Within 72 hours |
-| Fix Development | Within 7 days (critical) / 30 days (moderate) |
-| Public Disclosure | After fix is released |
-
----
-
-## Security Best Practices
-
-### Wallet Security
-
-**Private Key Protection:**
-```bash
-# NEVER commit private keys
-echo "X402_PRIVATE_KEY=*" >> .gitignore
-
-# Use environment variables
-export X402_PRIVATE_KEY=your_key_here
-
-# Or use encrypted storage
-x402-deploy wallet --encrypt
-```
-
-**Wallet Recommendations:**
-- Use a dedicated wallet for API earnings
-- Regularly withdraw to cold storage
-- Enable wallet monitoring alerts
-- Consider using a multisig for high-value APIs
-
-### Configuration Security
-
-**Secure your x402.config.json:**
-```json
-{
-  "payment": {
-    "wallet": "0x...",
-    "facilitator": "https://x402.org/facilitator"
-  }
-}
-```
-
-**Never include in config:**
-- Private keys
-- API secrets
-- Database credentials
-- Third-party API keys
-
-### Deployment Security
-
-**Environment Variables:**
-```bash
-# Required
-X402_WALLET=0xYourWallet
-
-# Optional but sensitive - use platform secrets
-X402_PRIVATE_KEY=<use platform secret manager>
-RAILWAY_TOKEN=<use platform secret manager>
-```
-
-**Platform Secret Management:**
-
-| Platform | Secret Management |
-|----------|-------------------|
-| Railway | Project Variables → Add Variable |
-| Fly.io | `fly secrets set KEY=value` |
-| Vercel | Project Settings → Environment Variables |
-
-### Payment Verification
-
-Always verify payments properly:
-
-```typescript
-// GOOD - Verify via facilitator
-const verified = await verifyPayment({
-  paymentHeader: req.headers['x-payment'],
-  expectedPrice: '$0.01',
-  network: 'eip155:8453',
-  facilitatorUrl: 'https://x402.org/facilitator'
-});
-
-if (!verified.valid) {
-  return res.status(402).json({ error: 'Invalid payment' });
-}
-
-// BAD - Trusting payment without verification
-const payment = JSON.parse(atob(req.headers['x-payment']));
-// DON'T DO THIS - No verification!
-```
-
-### Rate Limiting
-
-Protect against abuse:
-
-```json
-{
-  "pricing": {
-    "routes": {
-      "POST /api/expensive": {
-        "price": "$0.10",
-        "rateLimit": {
-          "requests": 100,
-          "window": "1h"
-        }
-      }
-    }
-  }
-}
-```
-
-### Input Validation
-
-Always validate input data:
-
-```typescript
-app.post('/api/data', (req, res) => {
-  const schema = z.object({
-    symbol: z.string().max(10).regex(/^[A-Z]+$/),
-    amount: z.number().positive().max(1000000)
-  });
-
-  const result = schema.safeParse(req.body);
-  if (!result.success) {
-    return res.status(400).json({ error: 'Invalid input' });
-  }
-
-  // Process validated data
-});
-```
-
----
-
-## Known Security Considerations
-
-### Payment Header Tampering
-
-The x402 payment header is cryptographically signed. Tampering is detected during verification. Always use the official verification flow.
-
-### Replay Attacks
-
-Payments include nonces and expiration times. The facilitator tracks used payments to prevent replays.
-
-### Price Manipulation
-
-Prices are defined server-side in `x402.config.json`. Clients cannot change prices - they can only choose whether to pay.
-
-### Network Attacks
-
-- Always use HTTPS in production
-- Use trusted RPC providers
-- Monitor for unusual activity
-
----
-
-## Security Checklist
-
-Before deploying to production:
-
-- [ ] Private keys not in source code
-- [ ] x402.config.json doesn't contain secrets
-- [ ] Using HTTPS
-- [ ] Rate limiting enabled
-- [ ] Input validation on all endpoints
-- [ ] Payment verification via facilitator
-- [ ] Logging enabled for audit trail
-- [ ] Monitoring and alerting set up
-- [ ] Regular dependency updates
-
----
-
-## Supported Versions
-
-| Version | Supported |
-|---------|-----------|
-| 1.x.x | ✅ Active support |
-| 0.x.x | ❌ No longer supported |
-
----
-
-## Security Updates
-
-Security updates are released as patch versions. Keep your installation up to date:
-
-```bash
-npm update -g @nirholas/x402-deploy
-```
-
-Subscribe to security notifications:
-- Watch the GitHub repository
-- Follow [@x402protocol](https://twitter.com/x402protocol)
-
----
-
-## Acknowledgments
-
-We thank security researchers who have responsibly disclosed vulnerabilities:
-
-*(No disclosures yet)*
-
----
-
-## Contact
-
-- **Security Issues:** security@x402.org
-- **General Support:** support@x402.org
-- **GitHub:** [github.com/nirholas/universal-crypto-mcp](https://github.com/nirholas/universal-crypto-mcp)
-
-## Reporting a Vulnerability
-
-If you discover a security issue, please report it responsibly:
-
-1. **Do NOT** open a public issue
-2. Email the maintainer or open a private security advisory on GitHub
-3. Include steps to reproduce the vulnerability
-4. Allow reasonable time for a fix before disclosure
+Before production: no secrets in source or config, HTTPS on, route rate limits set, input validation in your own handlers, dependencies up to date.
 
 <!-- pq-crypto:start -->
 ## Cryptography and post-quantum readiness

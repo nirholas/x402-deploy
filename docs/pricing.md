@@ -25,10 +25,7 @@ The simplest and most common model. Each API call costs a fixed amount.
 {
   "pricing": {
     "model": "per-call",
-    "default": {
-      "price": "$0.01",
-      "currency": "USD"
-    }
+    "default": "$0.01"
   }
 }
 ```
@@ -41,7 +38,7 @@ Different prices for different endpoints:
 {
   "pricing": {
     "model": "per-call",
-    "default": { "price": "$0.001" },
+    "default": "$0.001",
     "routes": {
       "GET /api/status": "$0",
       "GET /api/data": "$0.001",
@@ -276,41 +273,30 @@ Average per call:              $0.0104
 
 ## Currency & Token Support
 
-### Supported Tokens
+The gateway verifies these token contracts (see `SUPPORTED_CHAINS` in `src/gateway/multi-chain.ts`):
 
-| Token | Networks | Decimals |
-|-------|----------|----------|
-| USDC | Base, Arbitrum, Polygon, Optimism | 6 |
-| USDT | Ethereum, Polygon, Arbitrum | 6 |
-| DAI | Ethereum, Polygon, Optimism | 18 |
-| ETH | All EVM chains | 18 |
+| Network | CAIP-2 id | Tokens |
+|---------|-----------|--------|
+| Base | `eip155:8453` | USDC |
+| Base Sepolia (testnet) | `eip155:84532` | USDC |
+| Arbitrum One | `eip155:42161` | USDC, USDT |
+| Polygon | `eip155:137` | USDC, USDT |
+| Ethereum | `eip155:1` | USDC, USDT, DAI |
 
 ### Configuration
+
+Choose one token and one network per deployment:
 
 ```json
 {
   "payment": {
     "token": "USDC",
-    "network": "eip155:8453",
-    "acceptedTokens": ["USDC", "USDT", "DAI"]
+    "network": "eip155:8453"
   }
 }
 ```
 
-### Multi-Token Pricing
-
-```json
-{
-  "pricing": {
-    "model": "per-call",
-    "default": {
-      "USDC": "0.01",
-      "ETH": "0.000003",
-      "DAI": "0.01"
-    }
-  }
-}
-```
+Prices are written in USD strings such as `"$0.01"`. There is no per-token price table.
 
 ---
 
@@ -324,7 +310,7 @@ Begin with per-call pricing, then add complexity:
 {
   "pricing": {
     "model": "per-call",
-    "default": { "price": "$0.01" }
+    "default": "$0.01"
   }
 }
 ```
@@ -391,7 +377,7 @@ x402-deploy deploy --env pricing-test-a
 {
   "pricing": {
     "model": "per-call",
-    "default": { "price": "$0.001" },
+    "default": "$0.001",
     "routes": {
       "GET /health": "$0",
       "GET /api/*": "$0.001",

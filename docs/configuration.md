@@ -27,10 +27,7 @@ The `x402.config.json` file is the heart of your deployment.
   
   "pricing": {
     "model": "per-call",
-    "default": {
-      "price": "$0.01",
-      "currency": "USD"
-    },
+    "default": "$0.01",
     "routes": {
       "GET /health": "$0",
       "GET /api/*": "$0.001",
