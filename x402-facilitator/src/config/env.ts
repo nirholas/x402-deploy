@@ -2,6 +2,26 @@ import { z } from 'zod';
 import type { FacilitatorConfig, ChainConfig, Hex } from '../types/index.js';
 import { CHAIN_CONFIGS } from './chains.js';
 
+const FLAG_ON = new Set(['true', '1', 'yes', 'on']);
+const FLAG_OFF = new Set(['false', '0', 'no', 'off']);
+
+/**
+ * A boolean env flag. z.coerce.boolean() would read the string "false" as true, so the
+ * value is matched against explicit on/off spellings and anything else is refused.
+ */
+const envFlag = (fallback: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value.trim() === '') return fallback;
+      const v = value.trim().toLowerCase();
+      if (FLAG_ON.has(v)) return true;
+      if (FLAG_OFF.has(v)) return false;
+      ctx.addIssue({ code: 'custom', message: `Expected true/false, 1/0, yes/no or on/off, got "${value}"` });
+      return z.NEVER;
+    });
+
 const envSchema = z.object({
   FACILITATOR_PRIVATE_KEY: z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'Must be a 32-byte hex private key'),
 
@@ -21,11 +41,11 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 
   // Feature flags
-  ENABLE_BASE: z.coerce.boolean().default(true),
-  ENABLE_BASE_SEPOLIA: z.coerce.boolean().default(true),
-  ENABLE_ARBITRUM: z.coerce.boolean().default(false),
-  ENABLE_ARBITRUM_SEPOLIA: z.coerce.boolean().default(false),
-  ENABLE_ETHEREUM: z.coerce.boolean().default(false),
+  ENABLE_BASE: envFlag(true),
+  ENABLE_BASE_SEPOLIA: envFlag(true),
+  ENABLE_ARBITRUM: envFlag(false),
+  ENABLE_ARBITRUM_SEPOLIA: envFlag(false),
+  ENABLE_ETHEREUM: envFlag(false),
 
   REDIS_URL: z.string().url().optional(),
 });
