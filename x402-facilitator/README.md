@@ -139,6 +139,22 @@ See [`.env.example`](.env.example) for all options. Required:
 
 The facilitator wallet needs ETH on each enabled chain to pay gas for `transferWithAuthorization` calls.
 
+Optional:
+
+- `REDIS_URL`: Redis for settled-nonce replay protection (see [Security](#security)). When it is set, every
+  facilitator instance records the authorizations it settles in that Redis, and `/verify` on any instance refuses
+  an authorization that was already settled. When it is unset, settled nonces are kept in the process's memory
+  (one instance, lost on restart). Startup logs which store is in use:
+
+  ```json
+  {"level":"info","msg":"Replay protection: settled nonces are recorded in Redis, shared by every facilitator instance","nonceStore":"redis","redis":"redis://127.0.0.1:6379"}
+  ```
+
+  If `REDIS_URL` is set but Redis is unreachable, the service still starts on the in-memory store and logs a
+  `warn` line starting `REDIS_URL is set but Redis is unreachable`. Credentials in the URL are never logged.
+  Run more than one instance? Set `REDIS_URL`, otherwise a payment settled on one instance can still pass
+  `/verify` on another.
+
 ## Deployment
 
 ### Docker
@@ -156,7 +172,7 @@ The repo includes `railway.json` for one-click Railway deployment. Set environme
 
 - **Private key**: Stored as an environment variable, never committed. The facilitator wallet only needs enough ETH for gas — it does not custody user funds.
 - **EIP-712 verification**: All payment signatures are cryptographically verified against the sender's address before settlement.
-- **Nonce protection**: Each authorization nonce is checked on-chain before submission to prevent replay attacks. In-flight nonces are tracked in memory to prevent concurrent double-settlement.
+- **Nonce protection**: Each authorization nonce is checked on-chain before submission to prevent replay attacks. In-flight nonces are tracked in memory to prevent concurrent double-settlement. Every authorization the facilitator settles is recorded in its nonce store (Redis when `REDIS_URL` is set, shared by all instances; in-memory otherwise), and `/verify` refuses it afterwards with `Authorization already settled`, so a verify-only resource server cannot release twice for one payment.
 - **Rate limiting**: Configurable per-IP rate limiting via middleware.
 - **Input validation**: All request bodies are validated with Zod schemas before processing.
 
@@ -170,7 +186,7 @@ src/
 │   ├── facilitator.ts        # Orchestrates verify → settle flow
 │   ├── verifier.ts           # EIP-712 signature + requirements validation
 │   ├── settler.ts            # On-chain transferWithAuthorization
-│   └── nonce-store.ts        # LRU nonce dedup cache
+│   └── nonce-store.ts        # Settled-nonce store: Redis (REDIS_URL) or in-memory LRU
 ├── config/
 │   ├── chains.ts             # Chain configs (Base, Arbitrum, Ethereum)
 │   ├── tokens.ts             # Token registry + EIP-712 domains

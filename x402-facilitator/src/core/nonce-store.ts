@@ -1,9 +1,14 @@
 import { LRUCache } from 'lru-cache';
 import type { Redis } from 'ioredis';
 
+import { logger } from '../utils/logger.js';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface NonceStore {
+  /** Where recorded nonces live: shared Redis, or this process's memory. */
+  readonly backend: 'redis' | 'memory';
+
   /**
    * Check if a nonce has been used. Returns true if it was already recorded.
    */
@@ -25,6 +30,8 @@ function nonceKey(network: string, authorizer: string, nonce: string): string {
 // ─── In-Memory LRU Store ──────────────────────────────────────────────────────
 
 class MemoryNonceStore implements NonceStore {
+  readonly backend = 'memory' as const;
+
   /**
    * LRU cache: key → expiry timestamp (seconds).
    * Max 100,000 entries — at ~200 bytes each, ~20MB RAM max.
@@ -59,6 +66,8 @@ class MemoryNonceStore implements NonceStore {
 // ─── Redis Nonce Store ────────────────────────────────────────────────────────
 
 class RedisNonceStore implements NonceStore {
+  readonly backend = 'redis' as const;
+
   constructor(private readonly redis: Redis) {}
 
   async has(network: string, authorizer: string, nonce: string): Promise<boolean> {
@@ -117,6 +126,57 @@ export async function getNonceStore(redisUrl?: string): Promise<NonceStore> {
 
   _store = new MemoryNonceStore();
   return _store;
+}
+
+/**
+ * Create a standalone in-memory nonce store (one process, lost on restart).
+ */
+export function createMemoryNonceStore(): NonceStore {
+  return new MemoryNonceStore();
+}
+
+/**
+ * A Redis URL with its username and password removed, safe to log.
+ */
+export function redactRedisUrl(redisUrl: string): string {
+  try {
+    const url = new URL(redisUrl);
+    return `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname}`;
+  } catch {
+    return '(unparseable REDIS_URL)';
+  }
+}
+
+/**
+ * Open the facilitator's settled-nonce store from REDIS_URL and log which
+ * backend replay protection runs on.
+ *
+ * - REDIS_URL set and reachable: Redis, shared by every facilitator instance.
+ * - REDIS_URL set but unreachable: in-memory, with a warning, so the service
+ *   still starts (the on-chain nonce check still stops double settlement).
+ * - REDIS_URL unset: in-memory, as before Redis support existed.
+ */
+export async function initNonceStore(redisUrl: string | undefined): Promise<NonceStore> {
+  const store = await getNonceStore(redisUrl);
+  const redis = redisUrl ? redactRedisUrl(redisUrl) : undefined;
+
+  if (store.backend === 'redis') {
+    logger.info(
+      { nonceStore: 'redis', redis },
+      'Replay protection: settled nonces are recorded in Redis, shared by every facilitator instance',
+    );
+  } else if (redisUrl) {
+    logger.warn(
+      { nonceStore: 'memory', redis },
+      'REDIS_URL is set but Redis is unreachable: settled nonces are recorded in-memory, in this process only',
+    );
+  } else {
+    logger.info(
+      { nonceStore: 'memory' },
+      'Replay protection: settled nonces are recorded in-memory, in this process only (set REDIS_URL to share them across instances)',
+    );
+  }
+  return store;
 }
 
 /** For testing — reset the singleton */
