@@ -128,7 +128,7 @@ async function runLoadTest(
           const reqStart = Date.now();
           try {
             const headers: HeadersInit = includePayment
-              ? { "x-payment": generateMockPayment() }
+              ? { "PAYMENT-SIGNATURE": generateMockPayment() }
               : {};
 
             const response = await fetch(url, {

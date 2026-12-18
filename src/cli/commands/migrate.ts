@@ -162,7 +162,7 @@ async function migrateFromStripe(): Promise<Partial<X402Config> | null> {
       wallet: answers.wallet,
       network: "eip155:8453", // Base mainnet
       token: "USDC",
-      facilitator: "https://facilitator.x402.dev",
+      facilitator: "https://x402.org/facilitator",
     },
     pricing: {
       model: "per-call",
@@ -206,7 +206,7 @@ async function migrateFromPayPal(): Promise<Partial<X402Config> | null> {
       wallet: answers.wallet,
       network: "eip155:8453",
       token: "USDC",
-      facilitator: "https://facilitator.x402.dev",
+      facilitator: "https://x402.org/facilitator",
     },
     pricing: {
       model: "per-call",

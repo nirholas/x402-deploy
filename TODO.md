@@ -13,34 +13,28 @@ Status: in progress. Recorded 2026-12-18.
 
 x402-deploy still speaks x402 v1, and parts of it do not match v1 either. Standard x402 clients and facilitators will not accept its payments as they are today. This list compares the code at `f976b09` with the upstream spec in [coinbase/x402 `specs/`](https://github.com/coinbase/x402/tree/main/specs) (`x402-specification-v2.md`, `transports-v2/http.md`).
 
-### Where it differs from v2
+### Progress
 
-- [ ] `x402Version` is `1` everywhere (`src/gateway/payment-verifier.ts`, `src/gateway/middleware.ts`), and the facilitator accepts only `z.literal(1)` (`x402-facilitator/src/middleware/validate.ts`).
-- [ ] The client payment is read from `x-payment`. v2 uses the `PAYMENT-SIGNATURE` header (base64 `PaymentPayload`).
-- [ ] The 402 puts its requirements in a JSON body. v2 sends them in the `PAYMENT-REQUIRED` header (base64 `PaymentRequired`).
-- [ ] `x-payment-response` is plain JSON `{status, txHash, balance}`. v2 sends a base64 `SettlementResponse` in `PAYMENT-RESPONSE`.
-- [ ] `maxAmountRequired` is renamed `amount` in v2.
-- [ ] `resource` must be a top-level `{url, description, mimeType}` object. Today it sits inside the requirement and holds a route pattern (`"*"`).
-- [ ] `accepts` is a single object. It must be an array.
-- [ ] No `extensions` support (`bazaar`, `payment_identifier`, `sign-in-with-x`, and the others).
-- [ ] The facilitator's `/supported` returns only `kinds`. v2 also requires `extensions` and `signers`, and expects CAIP-2 network IDs instead of v1 names (`base`, `arbitrum`).
-- [ ] Only the EVM `exact` scheme exists. Solana networks appear in the types, but nothing verifies them. `upto` and `batch-settlement` are not supported.
+- [x] **Gateway (HTTP)**: `src/gateway/` speaks x402 v2 through `X402Server` (`src/gateway/x402-server.ts`) on `@x402/core` + `@x402/evm`. 402 replies carry `PAYMENT-REQUIRED`, payments arrive in `PAYMENT-SIGNATURE`, settled replies carry `PAYMENT-RESPONSE`, all base64 v2 objects. Requirements come from the SDK: `amount` in atomic units, the USDC address, the token's EIP-712 domain in `extra`, `resource` as a `{url, description, mimeType}` object, `accepts` as an array. A v1 `X-PAYMENT` request gets a 402 that says the server speaks v2. Proven by `tests/unit/gateway-client-interop.test.ts`: Coinbase's `@x402/fetch` client pays the gateway and the stub facilitator checks the signature.
+- [x] **Discovery validator** reads the v2 `PAYMENT-REQUIRED` header first, then a v1 body.
+- [x] **Default facilitator** is `https://x402.org/facilitator` everywhere (CLI, config, examples). `x402-deploy status` checks it with `/supported` (the spec endpoint) instead of `/health`.
+- [ ] **Facilitator** (`x402-facilitator/`): still v1 only (`z.literal(1)` schemas, `/supported` without `extensions`/`signers`, v1 network names). Rebuild on `@x402/core/facilitator` with `@x402/evm/exact/facilitator`, keeping v1 payloads through `@x402/evm/exact/v1/facilitator`, and keep the Redis nonce store.
+- [ ] **MCP wrapper** (`src/gateway/mcp-wrapper.ts`): it charges at the HTTP level, so every JSON-RPC call to `/mcp` (including `initialize` and `tools/list`) passes the 402 gate. x402 v2 has its own MCP transport (`specs/transports-v2/mcp.md`): payment requests as a tool result with `isError: true`, payment in `_meta["x402/payment"]`, settlement in `_meta["x402/payment-response"]`. Move it to `@x402/mcp`.
+- [ ] **Templates**: `src/templates/vercel.ts` and `src/templates/wrapper-code.ts` (Node and Python) still generate v1 code with invented `X-Payment-Required` / `X-Payment-Accepts` headers. Generate code on `@x402/express` / `@x402/next` and the Python `x402` package instead.
+- [ ] **Discovery output**: `src/discovery/openapi.ts` and `src/discovery/ai-instructions.ts` still describe `x-payment`.
+- [ ] **Docs**: README, `docs/`, `llms.txt`, `llms-full.txt`, `examples/`.
+- [ ] **Extensions**: no `bazaar` (discovery listing), `payment_identifier`, `sign-in-with-x` yet. `@x402/extensions` provides them.
+- [ ] **More schemes and chains**: only EVM `exact`. Solana (`@x402/svm`), `upto` and `batch-settlement` are follow-ups. BSC has no default asset in `@x402/evm`, so the gateway refuses it at startup.
 
-### Bugs that break payments even under v1
+### Found along the way
 
-- [ ] The gateway sends v1 version numbers with CAIP-2 network IDs (`eip155:8453`). A v1 facilitator expects `base`, and a v2 facilitator expects version 2, so neither accepts the request.
-- [ ] `extra` holds the app's own name and version (`buildPaymentRequirements` in `src/gateway/middleware.ts`). It must hold the token's EIP-712 domain (USDC: `USD Coin` / `2`), otherwise client signatures fail verification.
-- [ ] `maxAmountRequired` receives the price as written in config (e.g. `"$0.001"`) instead of atomic token units.
-- [ ] `asset` is a CAIP-19 string. The spec wants the token contract address.
-- [ ] `buildFacilitatorRequest` (`src/gateway/payment-verifier.ts`) sends `chainId` instead of `network`, and its requirements have no `scheme`.
+- `x402-deploy withdraw` posts to a facilitator `/withdraw` endpoint that no facilitator has. x402 pays the seller's wallet directly (`payTo`), so there is nothing to withdraw: the command should be removed or turned into a balance check.
 
-### Scope
+### Original findings (2026-12-18, at `f976b09`)
 
-- Gateway: `src/gateway/` (middleware, payment-verifier, mcp-wrapper, pricing-engine).
-- Facilitator: `x402-facilitator/` (validation schemas, `/verify`, `/settle`, `/supported`).
-- Templates: `src/templates/vercel.ts` and `src/templates/wrapper-code.ts`, including the Python wrapper. Remove the invented `X-Payment-Required` / `X-Payment-Accepts` headers.
-- Discovery: `src/discovery/openapi.ts`, `src/discovery/ai-instructions.ts`, `src/discovery/validate.ts`.
-- Docs: README, `docs/`, `llms.txt`, `llms-full.txt`.
+Where it differed from v2: `x402Version` 1 everywhere; payment read from `x-payment`; 402 requirements only in a JSON body; `x-payment-response` plain JSON; `maxAmountRequired` instead of `amount`; `resource` a route pattern inside the requirement; `accepts` a single object; no `extensions`; facilitator `/supported` without `extensions`/`signers`; EVM `exact` only.
+
+Bugs that broke payments even under v1: v1 version numbers with CAIP-2 network IDs (no standard facilitator accepts that mix); `extra` held the app's name and version instead of the token's EIP-712 domain, so client signatures failed; `maxAmountRequired` was the price string (`"$0.001"`) instead of atomic units; `asset` was a CAIP-19 string instead of the token address; the facilitator request sent `chainId` instead of `network` and had no `scheme`.
 
 ### Keep
 

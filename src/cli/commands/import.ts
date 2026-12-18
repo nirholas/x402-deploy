@@ -203,7 +203,7 @@ async function importFromEnv(configPath: string, options: ImportOptions): Promis
       wallet: process.env.X402_WALLET || "",
       network: network.data,
       token: process.env.X402_TOKEN || "USDC",
-      facilitator: process.env.X402_FACILITATOR || "https://facilitator.x402.dev",
+      facilitator: process.env.X402_FACILITATOR || "https://x402.org/facilitator",
     },
     pricing: {
       model: "per-call",

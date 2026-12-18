@@ -219,7 +219,7 @@ def x402_discovery():
             "wallet": WALLET_ADDRESS,
             "network": NETWORK,
             "token": "USDC",
-            "facilitator": "https://facilitator.x402.dev"
+            "facilitator": "https://x402.org/facilitator"
         },
         "pricing": {
             "model": "subscription",

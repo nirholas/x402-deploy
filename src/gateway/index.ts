@@ -4,6 +4,7 @@ export * from "./express-wrapper.js";
 export * from "./middleware.js";
 export * from "./payment-verifier.js";
 export * from "./settlement.js";
+export * from "./x402-server.js";
 export * from "./helpers.js";
 export * from "./pricing-engine.js";
 export * from "./rate-limiter.js";

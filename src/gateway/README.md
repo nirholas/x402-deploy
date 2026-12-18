@@ -377,7 +377,7 @@ X402_WALLET=0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb1
 X402_NETWORK=eip155:8453
 
 # Optional
-X402_FACILITATOR_URL=https://facilitator.x402.dev
+X402_FACILITATOR_URL=https://x402.org/facilitator
 X402_TEST_MODE=true
 X402_WEBHOOK_URL=https://your-server.com/webhooks
 X402_WEBHOOK_SECRET=your-secret

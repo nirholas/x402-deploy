@@ -50,7 +50,7 @@ export const NETWORKS: Record<string, NetworkInfo> = {
     explorer: "https://basescan.org",
     nativeToken: "ETH",
     stablecoins: ["USDC", "USDbC"],
-    facilitatorUrl: "https://facilitator.x402.dev",
+    facilitatorUrl: "https://x402.org/facilitator",
     gasMultiplier: 1.0,
   },
   
@@ -241,7 +241,7 @@ export function getExplorerUrl(chainId: string, address: string, type: "address"
  */
 export function getFacilitatorUrl(chainId: string): string {
   const network = NETWORKS[chainId];
-  return network?.facilitatorUrl || "https://facilitator.x402.dev";
+  return network?.facilitatorUrl || "https://x402.org/facilitator";
 }
 
 /**

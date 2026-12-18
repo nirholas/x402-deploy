@@ -167,7 +167,7 @@ export async function initCommand(options: InitOptions): Promise<void> {
       wallet: answers.wallet as `0x${string}`,
       network: answers.network as any,
       token: "USDC",
-      facilitator: "https://facilitator.x402.dev",
+      facilitator: "https://x402.org/facilitator",
     },
 
     pricing: {

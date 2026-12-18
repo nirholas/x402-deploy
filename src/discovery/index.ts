@@ -75,7 +75,7 @@ export {
   generateValidationReport,
   type ValidationResult,
   type ResourceTestResult,
-  type PaymentRequirements,
+  type EndpointPaymentRequirements,
   type AcceptedPayment,
 } from "./validate.js";
 

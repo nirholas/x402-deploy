@@ -21,8 +21,8 @@ vi.mock("../../src/gateway/helpers.js", () => ({
 
 import { x402Middleware } from "../../src/gateway/middleware.js";
 import type { X402Config } from "../../src/types/config.js";
+import { WALLET, PAYER, paymentHeader, jsonReply, supportedReply } from "../helpers/x402.js";
 
-const WALLET = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb1";
 const FACILITATOR = "https://facilitator.example.test";
 const realFetch = globalThis.fetch;
 
@@ -34,27 +34,8 @@ const config = {
   pricing: { default: "$0.01" },
 } as unknown as X402Config;
 
-function header(nonce: string): string {
-  return Buffer.from(
-    JSON.stringify({
-      chainId: 8453,
-      asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-      authorization: {
-        from: "0x1111111111111111111111111111111111111111",
-        to: WALLET,
-        value: "10000",
-        validAfter: "0",
-        validBefore: "99999999999",
-        nonce,
-      },
-      signature: "0xsig",
-    }),
-  ).toString("base64");
-}
-
-function reply(body: unknown, status = 200) {
-  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
-}
+const header = (nonce: string) => paymentHeader(nonce);
+const reply = jsonReply;
 
 describe("x402 gateway idempotency", () => {
   let facilitator: Mock;
@@ -66,13 +47,16 @@ describe("x402 gateway idempotency", () => {
   beforeEach(async () => {
     settleGate = undefined;
     facilitator = vi.fn(async (url: string) => {
-      if (url.endsWith("/verify")) return reply({ isValid: true, payer: "0x1111111111111111111111111111111111111111" });
+      if (url.endsWith("/verify")) return reply({ isValid: true, payer: PAYER });
       if (settleGate) await settleGate;
-      return reply({ success: true, transaction: "0xtx" });
+      return reply({ success: true, transaction: "0xtx", network: "eip155:8453" });
     });
-    vi.stubGlobal("fetch", (input: any, init?: any) =>
-      String(input).startsWith(FACILITATOR) ? facilitator(String(input), init) : realFetch(input, init),
-    );
+    vi.stubGlobal("fetch", (input: any, init?: any) => {
+      const url = String(input);
+      if (!url.startsWith(FACILITATOR)) return realFetch(input, init);
+      if (url.endsWith("/supported")) return supportedReply();
+      return facilitator(url, init);
+    });
 
     let executions = 0;
     handler = vi.fn((req: express.Request, res: express.Response) => {
@@ -97,7 +81,7 @@ describe("x402 gateway idempotency", () => {
   const call = (path: string, payment: string, q = "x") =>
     realFetch(`${base}${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-payment": payment },
+      headers: { "content-type": "application/json", "payment-signature": payment },
       body: JSON.stringify({ q }),
     });
   const settles = () => facilitator.mock.calls.filter(([u]) => String(u).endsWith("/settle")).length;
@@ -121,7 +105,7 @@ describe("x402 gateway idempotency", () => {
 
     const other = await call("/api/b", header("0x02"));
     expect(other.status).toBe(402);
-    expect(await other.json()).toMatchObject({ error: "payment_already_used" });
+    expect(await other.json()).toMatchObject({ code: "payment_already_used" });
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
@@ -170,12 +154,13 @@ describe("x402 gateway idempotency after the facilitator marks the payment spent
     vi.stubGlobal("fetch", async (input: any, init?: any) => {
       const url = String(input);
       if (!url.startsWith(FACILITATOR)) return realFetch(input, init);
-      const nonce = JSON.parse(init.body).paymentPayload.authorization.nonce;
+      if (url.endsWith("/supported")) return supportedReply();
+      const nonce = JSON.parse(init.body).paymentPayload.payload.authorization.nonce;
       if (url.endsWith("/verify")) {
         return settled.has(nonce) ? reply({ isValid: false, invalidReason: "Authorization already settled" }, 400) : reply({ isValid: true });
       }
       settled.add(nonce);
-      return reply({ success: true, transaction: "0xtx" });
+      return reply({ success: true, transaction: "0xtx", network: "eip155:8453" });
     });
     handler = vi.fn((_req: express.Request, res: express.Response) => res.json({ secret: "paid result" }));
     const app = express();
@@ -193,19 +178,20 @@ describe("x402 gateway idempotency after the facilitator marks the payment spent
 
   it("still returns the original result to a retry of the identical header", async () => {
     const h = header("0x10");
-    expect((await realFetch(`${base}/api/a`, { headers: { "x-payment": h } })).status).toBe(200);
-    const retry = await realFetch(`${base}/api/a`, { headers: { "x-payment": h } });
+    expect((await realFetch(`${base}/api/a`, { headers: { "payment-signature": h } })).status).toBe(200);
+    const retry = await realFetch(`${base}/api/a`, { headers: { "payment-signature": h } });
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual({ secret: "paid result" });
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("does not hand the cached result to a different header that reuses the nonce", async () => {
-    expect((await realFetch(`${base}/api/a`, { headers: { "x-payment": header("0x11") } })).status).toBe(200);
+    expect((await realFetch(`${base}/api/a`, { headers: { "payment-signature": header("0x11") } })).status).toBe(200);
+    const original = JSON.parse(Buffer.from(header("0x11"), "base64").toString());
     const forged = Buffer.from(
-      JSON.stringify({ ...JSON.parse(Buffer.from(header("0x11"), "base64").toString()), signature: "0xforged" }),
+      JSON.stringify({ ...original, payload: { ...original.payload, signature: "0xforged" } }),
     ).toString("base64");
-    const res = await realFetch(`${base}/api/a`, { headers: { "x-payment": forged } });
+    const res = await realFetch(`${base}/api/a`, { headers: { "payment-signature": forged } });
     expect(res.status).toBe(402);
     expect(await res.text()).not.toContain("paid result");
     expect(handler).toHaveBeenCalledTimes(1);

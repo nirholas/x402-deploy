@@ -81,7 +81,7 @@ export async function withdrawCommand(): Promise<void> {
     
     try {
       // Call facilitator API to initiate withdrawal
-      const facilitatorUrl = config.payment.facilitator || "https://facilitator.x402.dev";
+      const facilitatorUrl = config.payment.facilitator || "https://x402.org/facilitator";
       const response = await fetch(`${facilitatorUrl}/withdraw`, {
         method: "POST",
         headers: {

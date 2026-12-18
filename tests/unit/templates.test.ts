@@ -43,7 +43,7 @@ const baseConfig: X402Config = {
     wallet: "0x1234567890123456789012345678901234567890",
     network: "base",
     token: "USDC",
-    facilitator: "https://facilitator.x402.dev",
+    facilitator: "https://x402.org/facilitator",
   },
   pricing: {
     model: "per-request",

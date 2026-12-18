@@ -254,7 +254,7 @@ export function middleware(request: NextRequest) {
   }
   
   // Verify payment with facilitator
-  const facilitatorUrl = process.env.X402_FACILITATOR_URL || 'https://facilitator.x402.dev';
+  const facilitatorUrl = process.env.X402_FACILITATOR_URL || 'https://x402.org/facilitator';
   
   try {
     const paymentData = JSON.parse(Buffer.from(paymentHeader, 'base64').toString());

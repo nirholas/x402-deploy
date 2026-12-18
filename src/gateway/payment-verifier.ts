@@ -16,14 +16,21 @@ const USDC_ADDRESSES: Record<string, `0x${string}`> = {
 };
 
 export interface VerifyPaymentOptions {
+  /** base64 JSON carrying the `txHash` of a transfer the payer already sent. */
   paymentHeader: string;
   expectedPrice: string;
   expectedPayTo: string;
   network: string;
-  facilitatorUrl: string;
+  /** Unused: on-chain verification does not call a facilitator. */
+  facilitatorUrl?: string;
   testMode?: boolean;
 }
 
+/**
+ * Result of a payment check. x402 payments themselves are verified and settled
+ * by X402Server (./x402-server.ts) through the facilitator; this shape is what
+ * the middleware reports to `onPaymentVerified`.
+ */
 export interface PaymentVerification {
   valid: boolean;
   payer: string;
@@ -34,94 +41,9 @@ export interface PaymentVerification {
 }
 
 /**
- * Build the standard x402 facilitator request body shared by /verify and
- * /settle: the client's payment payload plus the requirements this resource
- * server demands (chain, asset, recipient, minimum amount in base units), so
- * the facilitator can bind the payment to this exact charge.
- */
-export function buildFacilitatorRequest(
-  payment: Record<string, any>,
-  terms: { expectedPrice: string; expectedPayTo: string; network: string },
-) {
-  const chainId = Number(terms.network.split(":")[1]);
-  const asset = USDC_ADDRESSES[terms.network];
-  return {
-    paymentPayload: payment,
-    paymentRequirements: {
-      x402Version: 1,
-      chainId,
-      asset,
-      payTo: terms.expectedPayTo,
-      maxAmountRequired: parsePrice(terms.expectedPrice).toString(),
-    },
-  };
-}
-
-/**
- * Verify an x402 payment header
- */
-export async function verifyPayment(
-  options: VerifyPaymentOptions
-): Promise<PaymentVerification> {
-  const { paymentHeader, expectedPrice, expectedPayTo, network, facilitatorUrl, testMode } = options;
-
-  try {
-    // Parse the payment header
-    const payment = JSON.parse(Buffer.from(paymentHeader, "base64").toString());
-
-    // In test mode, accept any valid-looking payment
-    if (testMode) {
-      return {
-        valid: true,
-        payer: payment.payer || "0xTestPayer",
-        amount: expectedPrice,
-        txHash: "0xtest_" + Date.now().toString(16),
-      };
-    }
-
-    // Verify with facilitator
-    const response = await fetch(`${facilitatorUrl}/verify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        buildFacilitatorRequest(payment, { expectedPrice, expectedPayTo, network }),
-      ),
-    });
-
-    const result = await response.json().catch(() => ({} as Record<string, any>));
-
-    if (!response.ok && result.isValid !== true && result.valid !== true) {
-      return {
-        valid: false,
-        payer: payment.payer || result.payer || "unknown",
-        amount: "0",
-        error:
-          result.invalidReason || result.error || result.message || "Facilitator verification failed",
-      };
-    }
-
-    const valid = (result.isValid ?? result.valid) === true;
-
-    return {
-      valid,
-      payer: result.payer || payment.authorization?.from || payment.payer || "unknown",
-      amount: result.amount ?? expectedPrice,
-      txHash: result.txHash,
-      remainingBalance: result.remainingBalance,
-      error: valid ? undefined : result.invalidReason || result.error || "Payment invalid",
-    };
-  } catch (error) {
-    return {
-      valid: false,
-      payer: "unknown",
-      amount: "0",
-      error: `Payment verification failed: ${error}`,
-    };
-  }
-}
-
-/**
- * Verify payment directly on-chain (without facilitator)
+ * Verify a plain ERC-20 transfer directly on-chain (without a facilitator).
+ * This is not the x402 flow: the payer has already sent USDC and passes the
+ * transaction hash. Use it for top-ups and credit purchases paid out of band.
  */
 export async function verifyPaymentOnChain(
   options: VerifyPaymentOptions

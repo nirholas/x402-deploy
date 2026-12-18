@@ -125,11 +125,11 @@ export async function statusCommand(): Promise<void> {
   }
 
   // Check 5: Facilitator connectivity
-  const facilitatorUrl = config.payment.facilitator || "https://facilitator.x402.dev";
+  const facilitatorUrl = config.payment.facilitator || "https://x402.org/facilitator";
   const facilitatorSpinner = ora("Checking facilitator...").start();
   try {
     const start = Date.now();
-    const response = await fetch(`${facilitatorUrl}/health`, {
+    const response = await fetch(`${facilitatorUrl}/supported`, {
       signal: AbortSignal.timeout(5000),
     });
     const latency = Date.now() - start;

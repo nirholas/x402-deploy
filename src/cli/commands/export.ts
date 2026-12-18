@@ -178,7 +178,7 @@ function convertToEnv(config: any): string {
     `X402_WALLET="${config.payment?.wallet || ""}"`,
     `X402_NETWORK="${config.payment?.network || ""}"`,
     `X402_TOKEN="${config.payment?.token || "USDC"}"`,
-    `X402_FACILITATOR="${config.payment?.facilitator || "https://facilitator.x402.dev"}"`,
+    `X402_FACILITATOR="${config.payment?.facilitator || "https://x402.org/facilitator"}"`,
     "",
     "# Pricing",
     `X402_DEFAULT_PRICE="${config.pricing?.default || "$0.001"}"`,
@@ -215,7 +215,7 @@ function convertToDocker(config: any): string {
     `      - X402_WALLET=${config.payment?.wallet || ""}`,
     `      - X402_NETWORK=${config.payment?.network || "eip155:8453"}`,
     `      - X402_TOKEN=${config.payment?.token || "USDC"}`,
-    `      - X402_FACILITATOR=${config.payment?.facilitator || "https://facilitator.x402.dev"}`,
+    `      - X402_FACILITATOR=${config.payment?.facilitator || "https://x402.org/facilitator"}`,
     `      - X402_DEFAULT_PRICE=${config.pricing?.default || "$0.001"}`,
   ];
 

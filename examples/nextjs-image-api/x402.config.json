@@ -5,7 +5,7 @@
     "wallet": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
     "network": "eip155:8453",
     "token": "USDC",
-    "facilitator": "https://facilitator.x402.dev"
+    "facilitator": "https://x402.org/facilitator"
   },
   "pricing": {
     "model": "credits",

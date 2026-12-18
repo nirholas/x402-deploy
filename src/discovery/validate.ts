@@ -32,7 +32,7 @@ export interface ResourceTestResult {
   /** HTTP status code received */
   statusCode?: number;
   /** Payment requirements from 402 response */
-  paymentRequirements?: PaymentRequirements;
+  paymentRequirements?: EndpointPaymentRequirements;
   /** Response time in milliseconds */
   responseTime?: number;
   /** Error message if unreachable */
@@ -40,12 +40,19 @@ export interface ResourceTestResult {
 }
 
 /**
- * Payment requirements from 402 response
+ * Payment terms an endpoint answered 402 with. Read from the x402 v2
+ * PAYMENT-REQUIRED header when present, otherwise from a v1-style JSON body.
  */
-export interface PaymentRequirements {
+export interface EndpointPaymentRequirements {
+  /** x402 protocol version the endpoint speaks (1 or 2) */
+  x402Version?: number;
   /** Accepted payment methods */
   accepts?: AcceptedPayment[];
-  /** Payment description */
+  /** The paid resource (v2) */
+  resource?: { url: string; description?: string; mimeType?: string };
+  /** Why payment is required, when the server says */
+  error?: string;
+  /** Payment description (v1 bodies) */
   description?: string;
   /** Payment instructions URL */
   instructionsUrl?: string;
@@ -57,16 +64,20 @@ export interface PaymentRequirements {
 export interface AcceptedPayment {
   /** Payment scheme (e.g., "exact") */
   scheme: string;
-  /** Network identifier (CAIP-2) */
+  /** Network identifier (CAIP-2 in v2, e.g. "eip155:8453") */
   network: string;
-  /** Maximum amount in base units */
-  maxAmountRequired: string;
-  /** Payment resource URL */
-  resource: string;
+  /** Amount in the asset's atomic units (v2) */
+  amount?: string;
+  /** Token contract address (v2) */
+  asset?: string;
+  /** Maximum amount in base units (v1 servers) */
+  maxAmountRequired?: string;
+  /** Payment resource URL (v1 servers) */
+  resource?: string;
   /** Recipient address */
   payTo: string;
-  /** Required token */
-  requiredDecimals?: number;
+  /** Seconds a signed payment stays valid */
+  maxTimeoutSeconds?: number;
   /** Extra data */
   extra?: Record<string, unknown>;
 }
@@ -251,18 +262,7 @@ export async function testResourceEndpoint(
 
       if (response.status === 402) {
         // Try to parse payment requirements
-        let paymentRequirements: PaymentRequirements | undefined;
-
-        try {
-          const body = await response.json();
-          paymentRequirements = {
-            accepts: body.accepts,
-            description: body.description,
-            instructionsUrl: body.instructionsUrl,
-          };
-        } catch {
-          // Response might not be JSON
-        }
+        const paymentRequirements = await readPaymentRequirements(response);
 
         return {
           url,
@@ -391,4 +391,41 @@ export function generateValidationReport(
   }
 
   return lines.join("\n");
+}
+
+/**
+ * Read the payment terms of a 402 reply: the base64 PAYMENT-REQUIRED header
+ * (x402 v2) first, then a JSON body (x402 v1 servers).
+ */
+async function readPaymentRequirements(
+  response: globalThis.Response,
+): Promise<EndpointPaymentRequirements | undefined> {
+  const header = response.headers.get("PAYMENT-REQUIRED");
+  if (header) {
+    try {
+      const decoded = JSON.parse(Buffer.from(header, "base64").toString("utf8"));
+      return {
+        x402Version: decoded.x402Version,
+        accepts: Array.isArray(decoded.accepts) ? decoded.accepts : undefined,
+        resource: decoded.resource,
+        error: decoded.error,
+      };
+    } catch {
+      // Malformed header: fall back to the body
+    }
+  }
+  try {
+    const body = await response.json();
+    return {
+      x402Version: body.x402Version,
+      accepts: Array.isArray(body.accepts) ? body.accepts : body.accepts ? [body.accepts] : undefined,
+      resource: typeof body.resource === "object" ? body.resource : undefined,
+      error: body.error,
+      description: body.description,
+      instructionsUrl: body.instructionsUrl,
+    };
+  } catch {
+    // Response might not be JSON
+    return undefined;
+  }
 }

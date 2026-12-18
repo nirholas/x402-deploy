@@ -166,7 +166,7 @@ export async function upgradeCommand(): Promise<void> {
     }]);
     
     if (addFacilitator) {
-      config.payment.facilitator = "https://facilitator.x402.dev";
+      config.payment.facilitator = "https://x402.org/facilitator";
       configChanged = true;
       console.log(chalk.green("✅ Facilitator URL added"));
     }

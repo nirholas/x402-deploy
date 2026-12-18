@@ -188,20 +188,39 @@ function generateOpenApiSpec(config: X402Config) {
     },
     components: {
       schemas: {
+        // x402 v2 PaymentRequired (also sent base64-encoded in the PAYMENT-REQUIRED header)
         PaymentRequired: {
           type: "object",
+          required: ["x402Version", "resource", "accepts"],
           properties: {
+            x402Version: { type: "integer", enum: [2] },
             error: { type: "string" },
-            message: { type: "string" },
-            accepts: {
+            resource: {
               type: "object",
+              required: ["url"],
               properties: {
-                scheme: { type: "string" },
-                network: { type: "string" },
-                maxAmountRequired: { type: "string" },
-                payTo: { type: "string" },
+                url: { type: "string" },
+                description: { type: "string" },
+                mimeType: { type: "string" },
               },
             },
+            accepts: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["scheme", "network", "amount", "asset", "payTo", "maxTimeoutSeconds"],
+                properties: {
+                  scheme: { type: "string" },
+                  network: { type: "string", description: "CAIP-2 network, e.g. eip155:8453" },
+                  amount: { type: "string", description: "Amount in the asset's atomic units" },
+                  asset: { type: "string", description: "Token contract address" },
+                  payTo: { type: "string" },
+                  maxTimeoutSeconds: { type: "integer" },
+                  extra: { type: "object" },
+                },
+              },
+            },
+            extensions: { type: "object" },
           },
         },
       },

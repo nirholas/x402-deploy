@@ -202,7 +202,7 @@ export async function doctorCommand(options: DoctorOptions): Promise<void> {
       status: "warn",
       message: "No facilitator configured - using default",
       fix: async () => {
-        config.payment.facilitator = "https://facilitator.x402.dev";
+        config.payment.facilitator = "https://x402.org/facilitator";
         await fs.writeJSON(configPath, config, { spaces: 2 });
       },
       fixDescription: "Add default facilitator URL",

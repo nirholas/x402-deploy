@@ -1,9 +1,21 @@
 import type { Request, Response, NextFunction } from "express";
-import { verifyPayment, PaymentVerification } from "./payment-verifier.js";
-import { settlePayment, paymentKey, headerDigest, PaymentLedger } from "./settlement.js";
+import type { PaymentVerification } from "./payment-verifier.js";
+import { paymentKey, headerDigest, PaymentLedger } from "./settlement.js";
 import type { CachedPaidResponse } from "./settlement.js";
 import { getPriceForRoute, checkRateLimit, trackRequest } from "./helpers.js";
 import type { PricingMatch } from "./helpers.js";
+import {
+  X402Server,
+  decodePaymentHeader,
+  encodePaymentRequired,
+  encodePaymentResponse,
+  EXPOSED_PAYMENT_HEADERS,
+  LEGACY_PAYMENT_HEADER,
+  PAYMENT_REQUIRED_HEADER,
+  PAYMENT_RESPONSE_HEADER,
+  PAYMENT_SIGNATURE_HEADER,
+} from "./x402-server.js";
+import type { PaymentPayload, PaymentRequirements, SettleResponse } from "./x402-server.js";
 import type { X402Config } from "../types/config.js";
 
 export interface X402MiddlewareOptions {
@@ -17,41 +29,74 @@ export interface X402MiddlewareOptions {
    * ledger; pass one to share it between middleware instances.
    */
   ledger?: PaymentLedger;
+  /** Use this x402 server instead of building one from the config (tests, custom facilitators). */
+  server?: X402Server;
 }
 
+/** x402 v2 HTTP headers (base64-encoded JSON). */
 export interface X402Headers {
-  "x-payment": string;
-  "x-payment-response"?: string;
+  "payment-signature": string;
+  "payment-required"?: string;
+  "payment-response"?: string;
 }
 
 /**
- * Main x402 payment middleware
- * Handles HTTP 402 Payment Required flow
+ * x402 v2 payment middleware for Express.
+ *
+ * An unpaid request to a priced route gets 402 with a PAYMENT-REQUIRED header.
+ * A request carrying PAYMENT-SIGNATURE is verified and then settled through
+ * the facilitator before the route runs, and the reply carries a
+ * PAYMENT-RESPONSE header with the settlement result. Each payment
+ * authorization buys exactly one execution of one route; a retry of the same
+ * payment is answered with the original result.
  */
 export function x402Middleware(options: X402MiddlewareOptions) {
-  const { config, facilitatorUrl, testMode, onPaymentVerified, onPaymentFailed } = options;
+  const { config, testMode, onPaymentVerified, onPaymentFailed } = options;
   const ledger = options.ledger ?? new PaymentLedger();
-  const resolvedFacilitator = facilitatorUrl || config.payment.facilitator || "https://facilitator.x402.dev";
-  
+  const server =
+    options.server ??
+    new X402Server({
+      network: config.payment.network,
+      payTo: config.payment.wallet,
+      facilitatorUrl: options.facilitatorUrl || config.payment.facilitator,
+      testMode,
+    });
+
   return async (req: Request, res: Response, next: NextFunction) => {
     const startTime = Date.now();
     const route = `${req.method} ${req.path}`;
-    
+
     try {
       // Step 1: Get pricing for this route
       const pricing = getPriceForRoute(route, config);
-      
+
       // If no pricing configured, pass through (free endpoint)
       if (!pricing) {
         return next();
       }
 
-      // Step 2: Check for x-payment header
-      const paymentHeader = req.headers["x-payment"] as string;
-      
+      exposePaymentHeaders(res);
+      const requirements = await server.requirements(pricing.price);
+      const paymentRequired = (code: PaymentErrorCode, error?: string) =>
+        sendPaymentRequired(res, server, requirements, resourceInfo(req, pricing), code, error);
+
+      // Step 2: Read the PAYMENT-SIGNATURE header
+      const paymentHeader = readHeader(req, PAYMENT_SIGNATURE_HEADER);
       if (!paymentHeader) {
-        // No payment provided - return 402 with payment requirements
-        return send402Response(res, pricing, config);
+        if (readHeader(req, LEGACY_PAYMENT_HEADER)) {
+          return paymentRequired(
+            "unsupported_x402_version",
+            "This server speaks x402 v2: send the payment in the PAYMENT-SIGNATURE header.",
+          );
+        }
+        return paymentRequired("payment_required");
+      }
+
+      let payment: PaymentPayload;
+      try {
+        payment = decodePaymentHeader(paymentHeader);
+      } catch (error) {
+        return paymentRequired("invalid_payment_header", `Invalid PAYMENT-SIGNATURE header: ${(error as Error).message}`);
       }
 
       // A retry of a payment that already bought this route gets the original
@@ -65,28 +110,31 @@ export function x402Middleware(options: X402MiddlewareOptions) {
         if (known?.kind === "in_progress") return sendInProgress(res);
       }
 
-      // Step 3: Verify the payment
-      const verification = await verifyPayment({
-        paymentHeader,
-        expectedPrice: pricing.price,
-        expectedPayTo: config.payment.wallet,
-        network: config.payment.network,
-        facilitatorUrl: resolvedFacilitator,
-        testMode,
-      });
+      const accepted = server.match(requirements, payment);
+      if (!accepted) {
+        onPaymentFailed?.(new Error("Payment does not match any accepted requirement"), req);
+        return paymentRequired("payment_mismatch", "The payment does not match any of this route's payment requirements.");
+      }
 
-      if (!verification.valid) {
-        onPaymentFailed?.(new Error(verification.error || "Payment invalid"), req);
-        return res.status(402).json({
-          error: "payment_invalid",
-          message: verification.error,
-          required: buildPaymentRequirements(pricing, config),
+      // Step 3: Verify the payment with the facilitator
+      const verification = await server.verify(payment, accepted);
+      if (verification.kind === "unavailable") {
+        onPaymentFailed?.(new Error(verification.error), req);
+        return res.status(502).json({
+          error: "facilitator_unavailable",
+          message: `The payment facilitator could not verify the payment: ${verification.error}`,
+          retryable: true,
         });
       }
+      if (verification.kind === "invalid") {
+        onPaymentFailed?.(new Error(verification.reason), req);
+        return paymentRequired("payment_invalid", `Payment invalid: ${verification.reason}`);
+      }
+      const payer = verification.payer ?? payerOf(payment);
 
       // Step 4: Check rate limits for this payer
       const rateLimitResult = await checkRateLimit({
-        payerAddress: verification.payer,
+        payerAddress: payer,
         route,
         config,
       });
@@ -102,7 +150,6 @@ export function x402Middleware(options: X402MiddlewareOptions) {
       // Step 5: Claim the authorization so it buys exactly one execution of
       // this route, then settle it on-chain. The resource is only released
       // after the facilitator confirms settlement.
-      let txHash = verification.txHash;
       let claimed = false;
       if (!testMode) {
         const claim = ledger.claim(claimKey, route, digest);
@@ -110,64 +157,56 @@ export function x402Middleware(options: X402MiddlewareOptions) {
           case "in_progress":
             return sendInProgress(res);
           case "other_resource":
-            return res.status(402).json({
-              error: "payment_already_used",
-              message: `This payment authorization already bought ${claim.route}. Sign a new payment for ${route}.`,
-              required: buildPaymentRequirements(pricing, config),
-            });
+            return paymentRequired(
+              "payment_already_used",
+              `This payment authorization already bought ${claim.route}. Sign a new payment for ${route}.`,
+            );
           case "spent":
-            return res.status(402).json({
-              error: "payment_already_used",
-              message: "This payment authorization has already been used. Sign a new payment.",
-              required: buildPaymentRequirements(pricing, config),
-            });
+            return paymentRequired("payment_already_used", "This payment authorization has already been used. Sign a new payment.");
           case "replay":
             return replayPaidResponse(res, claim.response);
           case "claimed":
             claimed = true;
             break;
         }
+      }
 
-        let settlement;
-        try {
-          settlement = await settlePayment({
-            paymentHeader,
-            expectedPrice: pricing.price,
-            expectedPayTo: config.payment.wallet,
-            network: config.payment.network,
-            facilitatorUrl: resolvedFacilitator,
-          });
-        } catch (error) {
+      let settlement: SettleResponse;
+      try {
+        const outcome = await server.settle(payment, accepted);
+        if (outcome.kind !== "settled") {
           ledger.release(claimKey);
-          throw error;
-        }
-
-        if (!settlement.success) {
-          ledger.release(claimKey);
-          onPaymentFailed?.(new Error(settlement.error || "Settlement failed"), req);
-          if (settlement.uncertain) {
+          const reason = outcome.kind === "failed" ? outcome.reason : outcome.error;
+          onPaymentFailed?.(new Error(reason), req);
+          if (outcome.kind === "unknown") {
             return res.status(502).json({
               error: "settlement_state_unknown",
-              message: `The facilitator did not confirm settlement: ${settlement.error}. Retrying with the same payment is safe: its authorization nonce can be spent at most once, so it cannot be charged twice.`,
+              message: `The facilitator did not confirm settlement: ${reason}. Retrying with the same payment is safe: its authorization nonce can be spent at most once, so it cannot be charged twice.`,
               retryable: true,
             });
           }
-          return res.status(402).json({
-            error: "payment_settlement_failed",
-            message: settlement.error,
-            required: buildPaymentRequirements(pricing, config),
-          });
+          if (outcome.response) {
+            res.setHeader(PAYMENT_RESPONSE_HEADER, encodePaymentResponse(outcome.response));
+          }
+          return paymentRequired("payment_settlement_failed", `Payment settlement failed: ${reason}`);
         }
-        txHash = settlement.txHash ?? txHash;
+        settlement = outcome.response;
+      } catch (error) {
+        ledger.release(claimKey);
+        throw error;
       }
+      const txHash = settlement.transaction;
 
       // Step 6: Payment settled - track and continue
-      onPaymentVerified?.({ ...verification, txHash });
-      
+      onPaymentVerified?.({ valid: true, payer, amount: pricing.price, txHash });
+
       // Add payment info to request for downstream use
       (req as any).x402 = {
-        payer: verification.payer,
-        amount: verification.amount,
+        payer,
+        amount: pricing.price,
+        atomicAmount: accepted.amount,
+        asset: accepted.asset,
+        network: accepted.network,
         txHash,
         timestamp: Date.now(),
       };
@@ -177,7 +216,7 @@ export function x402Middleware(options: X402MiddlewareOptions) {
       try {
         await trackRequest({
           route,
-          payer: verification.payer,
+          payer,
           amount: pricing.price,
           config,
           duration: Date.now() - startTime,
@@ -188,23 +227,18 @@ export function x402Middleware(options: X402MiddlewareOptions) {
         console.error("x402 request tracking failed:", error);
       }
 
-      // Add response header with payment confirmation
-      res.setHeader("x-payment-response", JSON.stringify({
-        status: "accepted",
-        txHash,
-        balance: verification.remainingBalance,
-      }));
+      // Settlement result for the client (base64 SettleResponse)
+      res.setHeader(PAYMENT_RESPONSE_HEADER, encodePaymentResponse(settlement));
 
       if (claimed) {
-        const settledTx = txHash;
-        captureResponse(res, ledger.maxResponseBytes, (response) => ledger.complete(claimKey, settledTx, response));
+        captureResponse(res, ledger.maxResponseBytes, (response) => ledger.complete(claimKey, txHash, response));
       }
 
       next();
     } catch (error) {
       console.error("x402 middleware error:", error);
       onPaymentFailed?.(error as Error, req);
-      
+
       res.status(500).json({
         error: "payment_processing_error",
         message: "Failed to process payment",
@@ -304,68 +338,68 @@ function captureResponse(
   res.on("close", () => finish(undefined));
 }
 
+/** Why a request got 402, for clients that branch on it (sent as `code` in the body). */
+export type PaymentErrorCode =
+  | "payment_required"
+  | "unsupported_x402_version"
+  | "invalid_payment_header"
+  | "payment_mismatch"
+  | "payment_invalid"
+  | "payment_already_used"
+  | "payment_settlement_failed";
+
 /**
- * Send HTTP 402 Payment Required response
+ * Send 402 Payment Required: the v2 PaymentRequired object goes in the
+ * PAYMENT-REQUIRED header (the protocol carrier) and, for people and tools
+ * reading the body, in the JSON body too, with a machine-readable `code`.
  */
-function send402Response(
+async function sendPaymentRequired(
   res: Response,
-  pricing: PricingMatch,
-  config: X402Config
+  server: X402Server,
+  requirements: PaymentRequirements[],
+  resource: { url: string; description?: string; mimeType?: string },
+  code: PaymentErrorCode,
+  error?: string,
 ) {
-  const requirements = buildPaymentRequirements(pricing, config);
-  
-  res.status(402).json({
-    error: "payment_required",
-    message: "This endpoint requires payment",
-    ...requirements,
-  });
+  const paymentRequired = await server.paymentRequired(requirements, resource, error);
+  res.setHeader(PAYMENT_REQUIRED_HEADER, encodePaymentRequired(paymentRequired));
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(402).json({ ...paymentRequired, code });
 }
 
-/**
- * Build payment requirements object for 402 response
- */
-function buildPaymentRequirements(pricing: PricingMatch, config: X402Config) {
+function resourceInfo(req: Request, pricing: PricingMatch) {
+  const host = typeof req.get === "function" ? req.get("host") : req.headers?.host;
+  const path = req.originalUrl || req.url || req.path;
+  const url = host ? `${req.protocol || "http"}://${host}${path}` : path;
   return {
-    accepts: {
-      scheme: "exact",
-      network: config.payment.network,
-      maxAmountRequired: pricing.price,
-      resource: pricing.route || "*",
-      description: pricing.description || `API access: ${pricing.price}`,
-      mimeType: "application/json",
-      payTo: config.payment.wallet,
-      maxTimeoutSeconds: 60,
-      asset: `eip155:${getChainId(config.payment.network)}/erc20:${getTokenAddress(config.payment.network, config.payment.token)}`,
-      extra: {
-        name: config.name,
-        version: config.version,
-      },
-    },
-    x402Version: 1,
+    url,
+    description: pricing.description || `API access: ${pricing.price}`,
+    mimeType: "application/json",
   };
 }
 
-function getChainId(network: string): number {
-  const chains: Record<string, number> = {
-    "eip155:1": 1,
-    "eip155:8453": 8453,
-    "eip155:84532": 84532,
-    "eip155:42161": 42161,
-    "eip155:137": 137,
-  };
-  return chains[network] || 84532;
+function readHeader(req: Request, name: string): string | undefined {
+  const value = req.headers?.[name.toLowerCase()];
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === "string" && first.length > 0 ? first : undefined;
 }
 
-function getTokenAddress(network: string, _token: string): string {
-  // USDC addresses by network
-  const usdc: Record<string, string> = {
-    "eip155:1": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-    "eip155:8453": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-    "eip155:84532": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-    "eip155:42161": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-    "eip155:137": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
-  };
-  return usdc[network] || usdc["eip155:84532"];
+function exposePaymentHeaders(res: Response) {
+  if (typeof res.getHeader !== "function") return;
+  const existing = res.getHeader("Access-Control-Expose-Headers");
+  const names = new Set(
+    String(existing ?? "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean),
+  );
+  for (const h of EXPOSED_PAYMENT_HEADERS) names.add(h);
+  res.setHeader("Access-Control-Expose-Headers", [...names].join(", "));
+}
+
+function payerOf(payment: PaymentPayload): string {
+  const from = (payment.payload as { authorization?: { from?: unknown } })?.authorization?.from;
+  return typeof from === "string" ? from : "unknown";
 }
 
 /**

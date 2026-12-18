@@ -1,26 +1,14 @@
 /**
  * Gateway Middleware Unit Tests
  *
- * Tests for x402 payment middleware, pricing engine, and payment verification
+ * Tests for the x402 v2 payment middleware, the X402Server protocol layer and
+ * the pricing engine. The middleware runs for real against a fake facilitator
+ * client, so the SDK builds the requirements and checks the payment match.
  */
 
 import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
 import type { Request, Response, NextFunction } from "express";
-
-// Mock the dependencies before importing
-vi.mock("../../src/gateway/payment-verifier.js", () => ({
-  verifyPayment: vi.fn(),
-}));
-
-vi.mock("../../src/gateway/settlement.js", async () => {
-  const actual = await vi.importActual<typeof import("../../src/gateway/settlement.js")>(
-    "../../src/gateway/settlement.js",
-  );
-  return {
-    ...actual,
-    settlePayment: vi.fn().mockResolvedValue({ success: true, txHash: "0xabc123" }),
-  };
-});
+import type { FacilitatorClient } from "@x402/core/server";
 
 vi.mock("../../src/gateway/helpers.js", () => ({
   getPriceForRoute: vi.fn(),
@@ -29,10 +17,11 @@ vi.mock("../../src/gateway/helpers.js", () => ({
 }));
 
 import { x402Middleware } from "../../src/gateway/middleware.js";
-import { verifyPayment } from "../../src/gateway/payment-verifier.js";
+import { X402Server, decodePaymentHeader, createTestFacilitator } from "../../src/gateway/x402-server.js";
 import { getPriceForRoute, checkRateLimit } from "../../src/gateway/helpers.js";
 import { PricingEngine, parsePrice, formatPrice, priceToX402Format } from "../../src/gateway/pricing-engine.js";
 import type { X402Config } from "../../src/types/config.js";
+import { WALLET, PAYER, REQUIREMENTS_1C, paymentHeader, paymentPayload } from "../helpers/x402.js";
 
 // Helper to create mock request
 function createMockRequest(overrides: Partial<Request> = {}): Request {
@@ -45,9 +34,9 @@ function createMockRequest(overrides: Partial<Request> = {}): Request {
 }
 
 // Helper to create mock response
-function createMockResponse(): Response & { 
-  status: Mock; 
-  json: Mock; 
+function createMockResponse(): Response & {
+  status: Mock;
+  json: Mock;
   setHeader: Mock;
 } {
   const res = {
@@ -64,10 +53,10 @@ const testConfig: X402Config = {
   version: "1.0.0",
   type: "express-api",
   payment: {
-    wallet: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",
+    wallet: WALLET,
     network: "eip155:8453",
     token: "USDC",
-    facilitator: "https://facilitator.x402.dev",
+    facilitator: "https://x402.org/facilitator",
   },
   pricing: {
     model: "per-call",
@@ -80,33 +69,47 @@ const testConfig: X402Config = {
   },
 };
 
+/** A facilitator client whose verify/settle answers each test controls. */
+function fakeFacilitator() {
+  const base = createTestFacilitator("eip155:8453");
+  return {
+    getSupported: vi.fn(base.getSupported),
+    verify: vi.fn().mockResolvedValue({ isValid: true, payer: PAYER }),
+    settle: vi.fn().mockResolvedValue({ success: true, transaction: "0xabc123", network: "eip155:8453", payer: PAYER }),
+  } satisfies FacilitatorClient;
+}
+
+const paidRequest = (nonce = "0x01") =>
+  createMockRequest({ headers: { "payment-signature": paymentHeader(nonce) } });
+
 describe("x402 Gateway Middleware", () => {
   let mockNext: Mock;
+  let facilitator: ReturnType<typeof fakeFacilitator>;
+  let middleware: ReturnType<typeof x402Middleware>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockNext = vi.fn();
+    facilitator = fakeFacilitator();
+    const server = new X402Server({ network: "eip155:8453", payTo: WALLET, facilitator });
+    middleware = x402Middleware({ config: testConfig, server });
+    (getPriceForRoute as Mock).mockReturnValue({ price: "$0.01", route: "GET /api/test" });
   });
 
   describe("Payment Required (402) Responses", () => {
-    it("returns 402 when no payment header is provided", async () => {
-      const req = createMockRequest();
+    it("returns 402 with v2 payment requirements when no payment header is provided", async () => {
       const res = createMockResponse();
 
-      // Mock getPriceForRoute to return a price (endpoint requires payment)
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
-
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
+      await middleware(createMockRequest(), res, mockNext);
 
       expect(res.status).toHaveBeenCalledWith(402);
+      expect(res.setHeader).toHaveBeenCalledWith("PAYMENT-REQUIRED", expect.any(String));
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
-          error: "payment_required",
-          message: expect.stringContaining("payment"),
-        })
+          x402Version: 2,
+          code: "payment_required",
+          accepts: [REQUIREMENTS_1C],
+        }),
       );
       expect(mockNext).not.toHaveBeenCalled();
     });
@@ -114,187 +117,111 @@ describe("x402 Gateway Middleware", () => {
     it("passes through for free endpoints (no pricing)", async () => {
       const req = createMockRequest({ path: "/api/free" });
       const res = createMockResponse();
-
-      // Mock getPriceForRoute to return null (free endpoint)
       (getPriceForRoute as Mock).mockReturnValue(null);
 
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
+      await middleware(req, res, mockNext);
 
       expect(res.status).not.toHaveBeenCalled();
       expect(mockNext).toHaveBeenCalled();
+      expect(facilitator.getSupported).not.toHaveBeenCalled();
+    });
+
+    it("prices each route on its own: $1.00 asks for 1000000 atomic USDC", async () => {
+      (getPriceForRoute as Mock).mockReturnValue({ price: "$1.00", route: "POST /api/expensive" });
+      const res = createMockResponse();
+
+      await middleware(createMockRequest({ method: "POST", path: "/api/expensive" }), res, mockNext);
+
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ accepts: [expect.objectContaining({ amount: "1000000" })] }),
+      );
     });
   });
 
   describe("Valid Payment Handling", () => {
-    it("allows request with valid payment proof", async () => {
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
-
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
-      });
+    it("allows request with a valid payment", async () => {
       const res = createMockResponse();
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
+      await middleware(paidRequest(), res, mockNext);
 
-      (verifyPayment as Mock).mockResolvedValue({
-        valid: true,
-        payer: "0x123456789",
-        amount: "$0.01",
-        txHash: "0xabc123",
-        remainingBalance: "1000000",
-      });
-
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
-
-      expect(verifyPayment).toHaveBeenCalled();
-      expect(mockNext).toHaveBeenCalled();
-      expect(res.setHeader).toHaveBeenCalledWith(
-        "x-payment-response",
-        expect.any(String)
+      expect(facilitator.verify).toHaveBeenCalledWith(
+        expect.objectContaining({ x402Version: 2, accepted: REQUIREMENTS_1C }),
+        REQUIREMENTS_1C,
       );
+      expect(facilitator.settle).toHaveBeenCalled();
+      expect(res.setHeader).toHaveBeenCalledWith("PAYMENT-RESPONSE", expect.any(String));
+      expect(mockNext).toHaveBeenCalled();
     });
 
     it("attaches x402 payment info to request", async () => {
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
+      const req = paidRequest();
 
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
-      }) as Request & { x402?: any };
-      const res = createMockResponse();
+      await middleware(req, createMockResponse(), mockNext);
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
-
-      (verifyPayment as Mock).mockResolvedValue({
-        valid: true,
-        payer: "0xPayerAddress",
+      expect((req as any).x402).toMatchObject({
+        payer: PAYER,
         amount: "$0.01",
-        txHash: "0xtxhash",
+        atomicAmount: "10000",
+        network: "eip155:8453",
+        txHash: "0xabc123",
       });
-
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
-
-      expect((req as any).x402).toBeDefined();
-      expect((req as any).x402.payer).toBe("0xPayerAddress");
-      expect((req as any).x402.txHash).toBe("0xabc123");
     });
   });
 
   describe("Invalid Payment Handling", () => {
     it("returns 402 when payment verification fails", async () => {
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
-
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
-      });
+      facilitator.verify.mockResolvedValue({ isValid: false, invalidReason: "insufficient_funds" });
       const res = createMockResponse();
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
-
-      (verifyPayment as Mock).mockResolvedValue({
-        valid: false,
-        payer: "0x123",
-        amount: "0",
-        error: "Insufficient payment amount",
-      });
-
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
+      await middleware(paidRequest(), res, mockNext);
 
       expect(res.status).toHaveBeenCalledWith(402);
       expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error: "payment_invalid",
-          message: "Insufficient payment amount",
-        })
+        expect.objectContaining({ code: "payment_invalid", error: expect.stringContaining("insufficient_funds") }),
       );
+      expect(facilitator.settle).not.toHaveBeenCalled();
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("calls onPaymentFailed callback on invalid payment", async () => {
-      const onPaymentFailed = vi.fn();
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
-
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
-      });
+    it("returns 402 for a header that is not a v2 payment payload", async () => {
       const res = createMockResponse();
+      const v1Shaped = Buffer.from(JSON.stringify({ x402Version: 1, scheme: "exact", payload: {} })).toString("base64");
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
+      await middleware(createMockRequest({ headers: { "payment-signature": v1Shaped } }), res, mockNext);
 
-      (verifyPayment as Mock).mockResolvedValue({
-        valid: false,
-        payer: "0x123",
-        amount: "0",
-        error: "Payment expired",
-      });
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "invalid_payment_header" }));
+      expect(facilitator.verify).not.toHaveBeenCalled();
+    });
 
-      await x402Middleware({ config: testConfig, onPaymentFailed })(req, res, mockNext);
+    it("calls onPaymentFailed callback on invalid payment", async () => {
+      facilitator.verify.mockResolvedValue({ isValid: false, invalidReason: "invalid_signature" });
+      const onPaymentFailed = vi.fn();
+      const server = new X402Server({ network: "eip155:8453", payTo: WALLET, facilitator });
+
+      await x402Middleware({ config: testConfig, server, onPaymentFailed })(paidRequest(), createMockResponse(), mockNext);
 
       expect(onPaymentFailed).toHaveBeenCalledWith(
-        expect.any(Error),
-        req
+        expect.objectContaining({ message: expect.stringContaining("invalid_signature") }),
+        expect.anything(),
       );
     });
   });
 
   describe("Rate Limiting", () => {
     it("returns 429 when rate limit exceeded", async () => {
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
-
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
+      (checkRateLimit as Mock).mockResolvedValueOnce({
+        allowed: false,
+        limit: 10,
+        window: "1m",
+        retryAfter: 30,
       });
       const res = createMockResponse();
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
-
-      (verifyPayment as Mock).mockResolvedValue({
-        valid: true,
-        payer: "0x123",
-        amount: "$0.01",
-        txHash: "0xabc",
-      });
-
-      (checkRateLimit as Mock).mockResolvedValue({
-        allowed: false,
-        limit: 100,
-        window: "1 hour",
-        retryAfter: 3600,
-      });
-
-      await x402Middleware({ config: testConfig })(req, res, mockNext);
+      await middleware(paidRequest(), res, mockNext);
 
       expect(res.status).toHaveBeenCalledWith(429);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error: "rate_limit_exceeded",
-          retryAfter: 3600,
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: "rate_limit_exceeded" }));
+      expect(facilitator.settle).not.toHaveBeenCalled();
       expect(mockNext).not.toHaveBeenCalled();
     });
   });
@@ -302,40 +229,13 @@ describe("x402 Gateway Middleware", () => {
   describe("Callback Handlers", () => {
     it("calls onPaymentVerified on successful payment", async () => {
       const onPaymentVerified = vi.fn();
-      const paymentProof = Buffer.from(
-        JSON.stringify({ payer: "0x123", amount: "10000" })
-      ).toString("base64");
+      const server = new X402Server({ network: "eip155:8453", payTo: WALLET, facilitator });
 
-      const req = createMockRequest({
-        headers: { "x-payment": paymentProof },
-      });
-      const res = createMockResponse();
+      await x402Middleware({ config: testConfig, server, onPaymentVerified })(paidRequest(), createMockResponse(), mockNext);
 
-      (getPriceForRoute as Mock).mockReturnValue({
-        price: "$0.01",
-        route: "GET /api/test",
-      });
-
-      const verification = {
-        valid: true,
-        payer: "0x123456789",
-        amount: "$0.01",
-        txHash: "0xabc123",
-      };
-
-      (verifyPayment as Mock).mockResolvedValue(verification);
-
-      // vi.clearAllMocks() clears calls but keeps implementations, so the
-      // rate-limit test above would otherwise leave this rejecting.
-      (checkRateLimit as Mock).mockResolvedValue({
-        allowed: true,
-        limit: 100,
-        window: "1 hour",
-      });
-
-      await x402Middleware({ config: testConfig, onPaymentVerified })(req, res, mockNext);
-
-      expect(onPaymentVerified).toHaveBeenCalledWith(verification);
+      expect(onPaymentVerified).toHaveBeenCalledWith(
+        expect.objectContaining({ valid: true, payer: PAYER, amount: "$0.01", txHash: "0xabc123" }),
+      );
     });
   });
 });
@@ -464,70 +364,48 @@ describe("Pricing Engine", () => {
   });
 });
 
-describe("Payment Verifier", () => {
-  // These tests use the mocked verifyPayment function
-  beforeEach(() => {
-    vi.clearAllMocks();
+describe("X402Server", () => {
+  it("rejects networks it cannot take payments on", () => {
+    expect(() => new X402Server({ network: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", payTo: WALLET })).toThrow(
+      /not supported/,
+    );
   });
 
-  it("verifies valid payment header", async () => {
-    (verifyPayment as Mock).mockResolvedValue({
-      valid: true,
-      payer: "0x123",
-      amount: "$0.01",
-      txHash: "0xabc",
-    });
-
-    const result = await verifyPayment({
-      paymentHeader: "test-header",
-      expectedPrice: "$0.01",
-      expectedPayTo: "0x456",
-      network: "eip155:8453",
-      facilitatorUrl: "https://x402.org/facilitator",
-    });
-
-    expect(result.valid).toBe(true);
-    expect(result.payer).toBe("0x123");
+  it("fails clearly for an EVM network without a default stablecoin", async () => {
+    const server = new X402Server({ network: "eip155:56", payTo: WALLET, testMode: true });
+    await expect(server.requirements("$0.01")).rejects.toThrow(/default asset/);
   });
 
-  it("returns invalid for failed verification", async () => {
-    (verifyPayment as Mock).mockResolvedValue({
-      valid: false,
-      payer: "unknown",
-      amount: "0",
-      error: "Invalid signature",
-    });
-
-    const result = await verifyPayment({
-      paymentHeader: "invalid-header",
-      expectedPrice: "$0.01",
-      expectedPayTo: "0x456",
-      network: "eip155:8453",
-      facilitatorUrl: "https://x402.org/facilitator",
-    });
-
-    expect(result.valid).toBe(false);
-    expect(result.error).toBe("Invalid signature");
+  it("builds exact-scheme requirements with atomic amounts and the token's EIP-712 domain", async () => {
+    const server = new X402Server({ network: "eip155:8453", payTo: WALLET, testMode: true });
+    expect(await server.requirements("$0.01")).toEqual([REQUIREMENTS_1C]);
+    expect(await server.requirements("0.01")).toEqual([REQUIREMENTS_1C]);
   });
 
-  it("handles test mode", async () => {
-    (verifyPayment as Mock).mockResolvedValue({
-      valid: true,
-      payer: "0xTestPayer",
-      amount: "$0.01",
-      txHash: "0xtest_123",
-    });
+  it("verifies and settles anything well-formed in test mode, without a facilitator", async () => {
+    const server = new X402Server({ network: "eip155:8453", payTo: WALLET, testMode: true });
+    const [requirements] = await server.requirements("$0.01");
+    const payload = paymentPayload("0x01", requirements);
 
-    const result = await verifyPayment({
-      paymentHeader: "any-header",
-      expectedPrice: "$0.01",
-      expectedPayTo: "0x456",
-      network: "eip155:8453",
-      facilitatorUrl: "https://x402.org/facilitator",
-      testMode: true,
-    });
+    expect(await server.verify(payload, requirements)).toMatchObject({ kind: "valid", payer: PAYER });
+    const settled = await server.settle(payload, requirements);
+    expect(settled.kind).toBe("settled");
+  });
 
-    expect(result.valid).toBe(true);
-    expect(result.payer).toBe("0xTestPayer");
+  it("retries facilitator start-up after a failure instead of failing forever", async () => {
+    const facilitator = fakeFacilitator();
+    facilitator.getSupported.mockRejectedValueOnce(new Error("down"));
+    const server = new X402Server({ network: "eip155:8453", payTo: WALLET, facilitator });
+
+    await expect(server.requirements("$0.01")).rejects.toThrow();
+    await expect(server.requirements("$0.01")).resolves.toEqual([REQUIREMENTS_1C]);
+  });
+
+  it("decodes only v2 PAYMENT-SIGNATURE payloads", () => {
+    expect(decodePaymentHeader(paymentHeader("0x02")).accepted).toEqual(REQUIREMENTS_1C);
+    expect(() => decodePaymentHeader("not base64 json")).toThrow();
+    expect(() =>
+      decodePaymentHeader(Buffer.from(JSON.stringify({ x402Version: 1, payload: {} })).toString("base64")),
+    ).toThrow();
   });
 });
