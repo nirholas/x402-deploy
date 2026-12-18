@@ -2,7 +2,14 @@
 
 ## Migrate to x402 v2
 
-Status: not started. Recorded 2026-12-18.
+Status: in progress. Recorded 2026-12-18.
+
+### Decisions (2026-12-18)
+
+- Build on Coinbase's official packages (`@x402/core`, `@x402/evm`, `@x402/fetch`) instead of hand-writing the wire format. The gateway uses `x402ResourceServer` with `HTTPFacilitatorClient` and the `exact` EVM scheme. The facilitator moves to `@x402/core/facilitator` with `@x402/evm/exact/facilitator`.
+- The gateway speaks v2 only, like Coinbase's own resource servers. Its old v1 path never worked with standard clients, so there are no v1 users to keep. (Coinbase's v2 client still pays v1 servers, and the facilitator can keep accepting v1 payloads through `@x402/evm/exact/v1/facilitator`.)
+- The default facilitator becomes the SDK default, `https://x402.org/facilitator`. The old default, `https://facilitator.x402.dev`, is not an official x402 facilitator.
+- Networks without a default asset in `@x402/evm` (BSC, Solana for now) fail with a clear error at startup instead of building bad requirements.
 
 x402-deploy still speaks x402 v1, and parts of it do not match v1 either. Standard x402 clients and facilitators will not accept its payments as they are today. This list compares the code at `f976b09` with the upstream spec in [coinbase/x402 `specs/`](https://github.com/coinbase/x402/tree/main/specs) (`x402-specification-v2.md`, `transports-v2/http.md`).
 
@@ -38,7 +45,6 @@ x402-deploy still speaks x402 v1, and parts of it do not match v1 either. Standa
 ### Keep
 
 - The settlement and replay ledger in `src/gateway/settlement.ts`. Only the wire format around it changes.
-- v1 compatibility: keep accepting `X-PAYMENT` from older clients next to `PAYMENT-SIGNATURE`.
 
 ### Done when
 
