@@ -1,4 +1,4 @@
-fastapi>=0.166.0
+fastapi>=0.168.1
 uvicorn[standard]>=0.56.0
 x402-python-sdk>=0.1.0
 pydantic>=2.14.4
