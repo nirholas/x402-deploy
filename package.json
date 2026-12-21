@@ -113,7 +113,7 @@
     "@types/express": "^5.0.6",
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "@x402/fetch": "^2.34.0",
     "eslint": "^10.17.0",
     "execa": "^8.0.0",
