@@ -102,7 +102,7 @@
     "express": "^5.3.0",
     "fs-extra": "^11.2.0",
     "glob": "^15.0.5",
-    "gradient-string": "^2.0.0",
+    "gradient-string": "^3.0.0",
     "inquirer": "^15.0.0",
     "ora": "^10.0.0",
     "viem": "^2.58.13",
